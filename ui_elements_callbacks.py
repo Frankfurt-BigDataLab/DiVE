@@ -2,7 +2,7 @@
 This module handles all callbacks that are relevant the UI elements, except the cytoscape instances.
 """
 
-from dash import Input, Output, State, ctx, no_update, dcc, html
+from dash import clientside_callback, Input, Output, State, ctx, no_update, dcc, html
 import networkx as nx
 from uuid import uuid4
 
@@ -104,61 +104,51 @@ def register_ui_elements_callbacks(app):
         return color_list + [color_input]
 
 
-    @app.callback(
+
+    #     Clientside callback: render_custom_color_dropdowns(colors, coins_data, dies_data, view, options):
+    #     """
+    #     Render dropdowns for every custom color.
+
+    #     Parameters
+    #     ----------
+    #     colors : list of str or None
+    #         List of custom colors stored in custom-colors-store.
+    #     coins_data : dict or None
+    #         Stores graph, node and edge attributes from coins.
+    #     dies_data : dict or None
+    #         Stores graph, node and edge attributes from dies.
+    #     view : str
+    #         Currently selected view from the graph view selector.
+    #     options : list of dict
+    #         List of label-value pairs with the options for the drop-down menus
+
+    #     Returns
+    #     -------
+    #     list of dash.html.Div
+    #         A list of containers, each holding a label and a dropdown for a custom color.
+    #     """
+    app.clientside_callback(
+        """
+        function(colors, coins_data, dies_data, view, options) {
+            // Abort the execution when no custom colors are set or the die view is active
+            if (!colors || view != 'coins') {
+                return [];
+            }
+            var dropdownList = [];  // Used to collect the containers for the drop-down menus
+            for (const color of colors) {
+                // Generate a container with label and drop-down for the current color
+                dropdownList.push({'type': 'Div', 'namespace': 'dash_html_components', 'style' : {'marginBottom': '10px'},  'props': {'children': [{'props': {'children': color + ':'}, 'type': 'Label', 'namespace': 'dash_html_components'}, {'props': {'options': options, 'multi': true, 'searchable': true, 'id': {'type': 'color-dropdown', 'index': color}}, 'type': 'Dropdown', 'namespace': 'dash_core_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'})
+            }
+            return dropdownList;
+        }
+        """,
         Output('custom-color-dropdowns', 'children'),
         Input('custom-colors-store', 'data'),
         Input('graph-store-coins', 'data'),
         Input('graph-store-dies', 'data'),
-        State('graph-view-selector', 'value')
+        State('graph-view-selector', 'value'),
+        State('color-options', 'data')
     )
-    def render_custom_color_dropdowns(colors, coins_data, dies_data, view):
-        """
-        Render dropdowns for every custom color.
-
-        Parameters
-        ----------
-        colors : list of str or None
-            List of custom colors stored in custom-colors-store.
-        coins_data : dict or None
-            Stores graph, node and edge attributes from coins.
-        dies_data : dict or None
-            Stores graph, node and edge attributes from dies.
-        view : str
-            Currently selected view from the graph view selector.
-
-        Returns
-        -------
-        list of dash.html.Div
-            A list of containers, each holding a label and a dropdown for a custom color.
-        """
-        # no custom colors chosen
-        if not colors:
-            return []
-        # use graph data of currently active view
-        graph_data = coins_data if view == 'coins' else dies_data
-        if not graph_data:
-            return []
-        # reconstruct NetworkX graph from stored graph data
-        G = nx.readwrite.json_graph.node_link_graph(graph_data)
-        # collect all attribute:value combinations from nodes
-        combinations = set()
-        for _, data in G.nodes(data=True):
-            for k, v in data.items():
-                if v is not None:
-                    combinations.add(f"{k}={v}")
-        options = [{'label': c, 'value': c} for c in sorted(combinations)]
-        # create one dropdown for every custom color
-        return [
-            html.Div([
-                html.Label(f"Color {color}:"),
-                dcc.Dropdown(
-                    id={'type': 'color-dropdown', 'index': color},
-                    options=options,
-                    multi=True,
-                    searchable=True
-                )
-            ], style={'marginBottom': '10px'}) for color in colors
-        ]
 
 
     @app.callback(

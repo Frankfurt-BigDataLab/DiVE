@@ -133,6 +133,7 @@ def register_create_view_callbacks(app):
         Output({'type': 'color-dropdown', 'index': 'red'}, 'value'),
         Output({'type': 'color-dropdown', 'index': 'blue'}, 'value'),
         Output({'type': 'color-dropdown', 'index': 'green'}, 'value'),
+        Output('color-options', 'data'),
         Input('upload-signal', 'data'),
         State('csv-approved', 'data'),
         State('front-column', 'value'),
@@ -188,7 +189,7 @@ def register_create_view_callbacks(app):
         """
 
         if not contents:
-            return (no_update, no_update, no_update, no_update, [], [], [], [], None, None, None)
+            return (no_update, no_update, no_update, no_update, [], [], [], [], None, None, None, [])
         
         content_type, content_string = contents.split(',')
         decoded = base64.b64decode(content_string)
@@ -253,6 +254,7 @@ def register_create_view_callbacks(app):
             options,
             None,
             None,
-            None
+            None,
+            options
         )
 

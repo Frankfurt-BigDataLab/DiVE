@@ -34,6 +34,7 @@ app.layout = html.Div([
     dcc.Store(id='csv-approved', data=None),
     dcc.Store(id="hidden-store", data={"coins": [], "dies": []}), # stores list of coin ids(str), list of dies(obj with id and typ)
     dcc.Store(id="upload-signal", data=0),
+    dcc.Store(id="color-options", data=[]),
     dcc.Upload(id="upload-data", style={"display": "none"}),
 
     
