@@ -82,45 +82,52 @@ def register_update_view_callbacks(app):
         return nx.readwrite.json_graph.node_link_data(G), coins_with_images_elements
 
 
-    @app.callback(
+
+    #     Clientside callback: collect_filter_values(values_list, contents, ids):
+    #     """
+    #     Collects current selection of all filter dropdowns.
+
+    #     Parameters
+    #     ----------
+    #     values_list : list of list
+    #         List of selected values for each filter dropdown.
+    #     contents : str or None
+    #         base64 encoded string containing uploaded CSV file's content
+    #     ids : list of dict
+    #         List of dropdown component IDs, index key represents attribute name.
+
+    #     Returns
+    #     -------
+    #     dict
+    #         Mapping of attribute name to a list of selected values.
+    #     """
+    app.clientside_callback(
+        """
+        function(values_list, contents, ids) {
+
+            if (dash_clientside.callback_context.triggered_id == 'upload-data' || !ids) {
+                return {};
+            }
+
+            const result = new Object({});
+
+            for (let ix = 0; ix < ids.length; ++ix) {
+                const id = ids[ix];
+                const values = values_list[ix];
+                if (values) {
+                    result[id['index']] = values.map(String);
+                }
+            }            
+            return result;
+
+        }
+        """,
         Output('filter-values-store', 'data'),
         Input({'type': 'filter-dropdown', 'index': ALL}, 'value'),
         Input('upload-data', 'contents'),
         State({'type': 'filter-dropdown', 'index': ALL}, 'id'),
         prevent_initial_call=True
     )
-    def collect_filter_values(values_list, contents, ids):
-        """
-        Collects current selection of all filter dropdowns.
-
-        Parameters
-        ----------
-        values_list : list of list
-            List of selected values for each filter dropdown.
-        contents : str or None
-            base64 encoded string containing uploaded CSV file's content
-        ids : list of dict
-            List of dropdown component IDs, index key represents attribute name.
-
-        Returns
-        -------
-        dict
-            Mapping of attribute name to a list of selected values.
-        """
-
-        # if upload triggered -> empty store
-        if ctx.triggered_id == 'upload-data':
-            return {}
-
-        # no filter dropdowns avail
-        if not ids:
-            return {}
-        # build dict like {attribute name: [values...]}
-        result = {}
-        for vaulues, dropdown_id in zip(values_list, ids):
-            if vaulues:  
-                result[dropdown_id['index']] = [str(v) for v in vaulues]
-        return result or {}
 
 
     @app.callback(
