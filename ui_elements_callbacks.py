@@ -299,37 +299,39 @@ def register_ui_elements_callbacks(app):
         ])
 
 
-    @app.callback(
+    """
+    Clientside callback: toggle_reset_selection_button(hidden_store):
+    Enable or disable the reset-selection button.
+
+    Parameters
+    ----------
+    hidden_store : dict or None
+        Stored hidden coin and die information.
+
+    Returns
+    -------
+    bool
+        True if reset-selection button should be disabled, else False.
+    """
+    app.clientside_callback(
+        """
+        function(hidden_store) {
+            if (!hidden_store) {
+                return true;
+            }
+
+            if (hidden_store['coins'].length || hidden_store['dies'].length) {
+                return false;
+            }
+
+            return true;
+
+        }
+        """,
         Output("reset-selection-button", "disabled"),
         Input("hidden-store", "data"),
     )
-    def toggle_reset_selection_button(hidden_store):
-        """
-        Enable or disable the reset-selection button.
-
-        Parameters
-        ----------
-        hidden_store : dict or None
-            Stored hidden coin and die information.
-
-        Returns
-        -------
-        bool
-            True if reset-selection button should be disabled, else False.
-        """
-                
-        # no store -> keep disabled
-        if not hidden_store or not isinstance(hidden_store, dict):
-            return True
-
-        # check if hidden store is empty
-        coins = hidden_store.get("coins", [])
-        dies = hidden_store.get("dies", [])
-        if bool(coins) or bool(dies):
-            return False
-        else:
-            return True
-
+    
 
     @app.callback(
         Output('cy-coins', 'generateImage'),
