@@ -7,7 +7,7 @@ from dash import Input, Output, State, ctx, no_update, ALL, dcc, html
 import networkx as nx
 
 from csv_handler import normalize_key
-from graph_handler import remove_duplicate_dies, add_edges_by_mode, create_dies_graph, nx_to_elements, enrich_images
+from graph_handler import remove_duplicate_dies, create_dies_graph, nx_to_elements, enrich_images
 from layouts import build_layout
 from styles import base_stylesheet_coins, base_stylesheet_dies, set_hiding_rules, set_color_rules
 
@@ -22,19 +22,9 @@ def register_update_view_callbacks(app):
         Dash application instance to which the callbacks will be attached.
     """
 
-    @app.callback(
-        Output('graph-store-coins', 'data', allow_duplicate=True),
-        Output('cy-coins', 'elements', allow_duplicate=True),
-        Input('edge-mode', 'value'),
-        State('graph-store-coins', 'data'),
-        State('front-column', 'value'),
-        State('back-column', 'value'),
-        State('front-url-column', 'value'),
-        State('back-url-column', 'value'),
-        prevent_initial_call=True
-    )
-    def rebuild_edges_on_mode_change(edge_mode, graph_data_coins, front_column, back_column, front_url_column, back_url_column):
-        """
+
+    """
+        Clientside callback: rebuild_edges_on_mode_change(edge_mode, graph_data_coins, cy_elements):
         Rebuild edges in coin-view when the edge-mode changes.
 
         Parameters
@@ -43,43 +33,56 @@ def register_update_view_callbacks(app):
             String contains currenty selected edge mode for coin-view. Is either front, back or both.
         graph_data_coins : dict or None
             stores graph, node and edge attributes from coins.
-        front_column : str or None
-            String inside inputfield with id 'front-column'. 
-        back_column : str or None
-            String inside inputfield with id 'back-column'
-        front_url_column : str or None
-            String inside inputfield with id 'front-url-column'
-        back_url_column : str or None
-            String inside inputfield with id 'back-url-column'
+        cy_elements : list or None
+            The Cytoscape coin graph element list.
 
         Returns
         -------
-        dict
-            stores graph, node and edge attributes from coins.
         list of dict  
             element list of dash cytoscape instance cy-coins.
+    """
+    app.clientside_callback(
         """
+        function(edge_mode, graph_data_coins, cy_elements) {
 
-        if not graph_data_coins:
-            return no_update, no_update
+            // Abort execution when graph store is empty
+            if (!graph_data_coins) {
+                return dash_clientside.no_update;
+            }
 
-        # Load the stored graph
-        G = nx.readwrite.json_graph.node_link_graph(graph_data_coins)
-        # Remove all existing edges and rebuild according to radio selection
-        G.remove_edges_from(G.edges())
+            // Create new element list
+            var elements = [];
 
-        front_key = normalize_key(front_column or "front die")
-        back_key = normalize_key(back_column or "back die")
-        front_url_key = normalize_key(front_url_column or "front img")
-        back_url_key = normalize_key(back_url_column or "back img")
+            // Remove all edges from the current element list
+            for (const element of cy_elements) {
+                // The source attribute is only present when the element is an edge
+                if (!element['data']['source']) {
+                    // Add the node to the element list
+                    elements.push(element);
+                }
+            }
 
-        add_edges_by_mode(G, front_key, back_key, edge_mode)
-
-        # convert to elements
-        coins_base_elements = nx_to_elements(G)
-        coins_with_images_elements = enrich_images(G, coins_base_elements, front_url_key, back_url_key)
-
-        return nx.readwrite.json_graph.node_link_data(G), coins_with_images_elements
+            // Load the new edges from the graph store, depending on the edge_mode
+            for (const edge of graph_data_coins['links']) {
+                // Check whether the edge matches the edge_mode
+                if (edge['attr'] == edge_mode) {
+                    // Create a new element for the Cytoscape element list
+                    var newElement = new Object({});
+                    // Cytoscape expects the element under the 'data' attribute
+                    newElement['data'] = edge;
+                    elements.push(newElement);
+                }
+            }
+            
+            return elements;
+        }
+        """,
+        Output('cy-coins', 'elements', allow_duplicate=True),
+        Input('edge-mode', 'value'),
+        State('graph-store-coins', 'data'),
+        State('cy-coins', 'elements'),
+        prevent_initial_call=True
+    )
 
 
 
@@ -386,7 +389,7 @@ def register_update_view_callbacks(app):
             "dies": [],
             }
 
-        return stylesheet_coins, stylesheet_dies, stats_children, nx_to_elements(updated_die_graph), hidden_out
+        return stylesheet_coins, stylesheet_dies, stats_children, nx_to_elements(updated_die_graph, 'all'), hidden_out
 
 
     @app.callback(

@@ -7,7 +7,7 @@ import networkx as nx
 import base64, csv, io
 
 from csv_handler import load_graph_from_csv, normalize_key
-from graph_handler import add_edges_by_mode, create_dies_graph, nx_to_elements, enrich_images
+from graph_handler import add_edges, create_dies_graph, nx_to_elements, enrich_images
 
 
 def register_create_view_callbacks(app):
@@ -202,7 +202,7 @@ def register_create_view_callbacks(app):
         back_url_key = normalize_key(back_url_column or "back img")
 
         # build edges according to selected mode
-        add_edges_by_mode(coins_graph, front_key, back_key, edge_mode)
+        add_edges(coins_graph, front_key, back_key)
 
         # maps each attribute to all its values like {attribute -> set(values)} for filter dropdown
         attribute_values = dict()
@@ -238,8 +238,8 @@ def register_create_view_callbacks(app):
             )
 
         # cytoscape elements for graphs
-        coins_base_elements = nx_to_elements(coins_graph)             # base (no images)
-        dies_elements = nx_to_elements(dies_graph)
+        coins_base_elements = nx_to_elements(coins_graph, edge_mode)             # base (no images)
+        dies_elements = nx_to_elements(dies_graph, 'all')
 
         coins_with_images_elements = enrich_images(coins_graph, coins_base_elements, front_url_key, back_url_key)
 

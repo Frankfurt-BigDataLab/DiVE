@@ -31,7 +31,7 @@ def remove_duplicate_dies(dies):
     return list(seen.values())
 
 
-def add_edges_by_mode(G, front_key, back_key, mode = 'both'):
+def add_edges(G, front_key, back_key):
     """
     Adds edges in coin-graph based on selected edge mode. Iterates over all node pairs and depending on
     on edge mode, checks the relevant front die and/or back die attributes, if they match it adds an edge.
@@ -69,12 +69,12 @@ def add_edges_by_mode(G, front_key, back_key, mode = 'both'):
             back_v = str(v_dict.get(back_key, "")).strip()
             
             # add edge between nodes, if attribute from associated mode matches
-            if mode == 'front' and front_u and front_u == front_v:
-                G.add_edge(u_id, v_id, attr='same_front', label=front_u)
-            elif mode == 'back' and back_u and back_u == back_v:
-                G.add_edge(u_id, v_id, attr='same_back', label=back_u)
-            elif mode == 'both' and front_u and back_u and front_u == front_v and back_u == back_v:
-                G.add_edge(u_id, v_id, attr='same_front_back', label=(front_u + '/' + back_v))
+            if front_u and front_u == front_v:
+                G.add_edge(u_id, v_id, attr='front', label=front_u)
+            elif back_u and back_u == back_v:
+                G.add_edge(u_id, v_id, attr='back', label=back_u)
+            elif front_u and back_u and front_u == front_v and back_u == back_v:
+                G.add_edge(u_id, v_id, attr='both', label=(front_u + '/' + back_v))
 
 
 def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden_dies=None, front_url_col=None, back_url_col=None):
@@ -164,7 +164,7 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
     return die_graph, max_edge_weight
 
 
-def nx_to_elements(G):
+def nx_to_elements(G, edge_mode):
     """
     Convert NetworkX graph into dash cytoscape elements list
 
@@ -189,11 +189,13 @@ def nx_to_elements(G):
         elements.append({"data": node_data})
     # add all edges with attributes to elements
     for u, v, edge_attributes in G.edges(data=True):
+        edge_valid = edge_mode == 'all'
         edge_data = {'source': str(u), 'target': str(v)}
         # add all other edge attributes
         for attribute_name, attribute_value in edge_attributes.items():
             edge_data[str(attribute_name)] = attribute_value
-        elements.append({"data": edge_data})
+            if attribute_name == "attr" and attribute_value == edge_mode: edge_valid = True
+        if edge_valid: elements.append({"data": edge_data})
 
     return elements
 
