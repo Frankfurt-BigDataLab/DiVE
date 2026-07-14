@@ -17,35 +17,39 @@ def register_ui_elements_callbacks(app):
         Dash application instance to which the callbacks will be attached.
     """
 
-    @app.callback(
+
+    """
+    Clientside callback: remember_layout_choice(selected, active_view, choices):
+    Remember the layout choices for views.
+
+    Parameters
+    ----------
+    selected : str
+        Requested layout from layout-selector ui component.
+    active_view : str
+        Currently selected view from the graph view selector.
+    choices : dict
+        Mapping of view name to layout.
+
+    Returns
+    -------
+    dict
+        Updated Mapping of view name to layout.
+    """
+    app.clientside_callback(
+        """
+        function(selected, active_view, choices) {
+            choices = choices || new Object({});
+            choices[active_view] = selected;
+            return choices
+        }
+        """,
         Output('layout-choices', 'data'),
         Input('layout-selector', 'value'),
         State('graph-view-selector', 'value'),
         State('layout-choices', 'data'),
     )
-    def remember_layout_choice(selected, active_view, choices):
-        """
-        Remember the layout choices for views.
-
-        Parameters
-        ----------
-        selected : str
-            Requested layout from layout-selector ui component.
-        active_view : str
-            Currently selected view from the graph view selector.
-        choices : dict
-            Mapping of view name to layout.
-
-        Returns
-        -------
-        dict
-            Updated Mapping of view name to layout.
-        """
-
-        choices = choices or {}
-        choices[active_view] = selected
-        return choices
-
+ 
 
     @app.callback(
         Output('layout-selector', 'value'),
