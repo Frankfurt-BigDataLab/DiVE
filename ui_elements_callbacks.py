@@ -347,54 +347,58 @@ def register_ui_elements_callbacks(app):
     )
     
 
-    @app.callback(
+    """
+    Clientside callback: export_png(n_clicks, view):
+    Triggers PNG export of the current view.
+
+    Parameters
+    ----------
+    n_clicks : int or None
+        Number of clicks on the export button.
+    view : str
+        Currently selected view from the graph view selector.
+
+    Returns
+    -------
+    dict or dash.no_update
+        A generateImage configuration dict for coin cytoscape instance if the coin view is active.
+    dict or dash.no_update
+        A generateImage configuration dict for die cytoscape instance if the die view is active.
+    """
+    app.clientside_callback(
+        """
+        function(n_clicks, view) {
+            
+            const obj_options = new Object({          
+                'full': false,
+                'scale': 4,
+                'bg': 'white'
+            });
+            
+            if (view == 'dies') {
+                return [dash_clientside.no_update, new Object({
+                    'type': 'png',
+                    'action': 'download',
+                    'filename': 'diesgraph_view',
+                    'options': obj_options
+                })];
+            } else {
+                return [new Object({
+                    'type': 'png',
+                    'action': 'download',
+                    'filename': 'coingraph_view',
+                    'options': obj_options
+                }), dash_clientside.no_update];
+            }
+        }
+
+        """,
         Output('cy-coins', 'generateImage'),
         Output('cy-dies', 'generateImage'),
         Input('export-png-button', 'n_clicks'),
         State('graph-view-selector', 'value'),
         prevent_initial_call=True
     )
-    def export_png(n_clicks, view):
-        """
-        Triggers PNG export of the current view.
-
-        Parameters
-        ----------
-        n_clicks : int or None
-            Number of clicks on the export button.
-        view : str
-            Currently selected view from the graph view selector.
-
-        Returns
-        -------
-        dict or dash.no_update
-            A generateImage configuration dict for coin cytoscape instance if the coin view is active.
-        dict or dash.no_update
-            A generateImage configuration dict for die cytoscape instance if the die view is active.
-        """
-
-        if view == 'dies':
-            return no_update, {
-                'type': 'png',
-                'action': 'download',
-                'filename': 'diesgraph_view',
-                'options': {          
-                'full': False,
-                'scale': 4,
-                'bg': 'white',
-            }
-            }
-        else:
-            return {
-                'type': 'png',
-                'action': 'download',
-                'filename': 'coingraph_view',
-                'options': {          
-                'full': False,
-                'scale': 4,
-                'bg': 'white',
-            }
-            }, no_update
 
 
     @app.callback(
