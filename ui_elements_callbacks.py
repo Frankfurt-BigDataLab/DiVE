@@ -401,30 +401,34 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    @app.callback(
+    """
+    Clientside callback: set_auto_layout(toggle_value):
+    Toggle automatic layout refresh for both views on element change.
+
+    Parameters
+    ----------
+    toggle_value : list of str
+        List contains 'on' if checklist is clicked, else empty.
+
+    Returns
+    -------
+    bool
+        True if auto-layout is enabled for coin-view, else False.
+    bool
+        True if auto-layout is enabled for die-view, else False
+    """
+    app.clientside_callback(
+        """
+        function(toggle_value) {
+            const enable_auto_layout = (toggle_value || []).indexOf('on') != -1;
+            return [enable_auto_layout, enable_auto_layout];
+        }
+        """,
         Output('cy-coins', 'autoRefreshLayout'),
         Output('cy-dies', 'autoRefreshLayout'),
         Input('auto-layout-toggle', 'value'),
         prevent_initial_call=False
     )
-    def set_auto_layout(toggle_value):
-        """
-        Toggle automatic layout refresh for both views on element change.
-
-        Parameters
-        ----------
-        toggle_value : list of str
-            List contains 'on' if checklist is clicked, else empty.
-
-        Returns
-        -------
-        bool
-            True if auto-layout is enabled for coin-view, else False.
-        bool
-            True if auto-layout is enabled for die-view, else False
-        """
-        enable_auto_layout = 'on' in (toggle_value or [])
-        return enable_auto_layout, enable_auto_layout
 
 
     """
