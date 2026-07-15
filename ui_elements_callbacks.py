@@ -484,44 +484,49 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    @app.callback(
+    """
+    Clientside callback: handle_about_overlay(about_btn, about_close_btn):
+    Handles visibility of about overlay.
+
+    Parameters
+    ----------
+    about_btn : int or None
+        Number of times the "About" button has been clicked.
+    about_close_btn : int or None
+        Number of times the "close about" button has been clicked.
+
+    Returns
+    -------
+    dict or dash.no_update
+        CSS Style dict for about-overlay.
+    """
+    app.clientside_callback(
+        """
+        function(about_btn, about_close_btn) {
+            const trigger = dash_clientside.callback_context.triggered_id;
+
+            if (trigger == 'about-btn') {
+                return new Object({
+                    'position': 'fixed',
+                    'inset': 0,
+                    'backgroundColor': 'rgba(0,0,0,0.6)',
+                    'zIndex': 10000,
+                    'display': 'flex',
+                    'justifyContent': 'center',
+                    'alignItems': 'center',
+                    'padding': '24px'
+                });
+            } else {
+                return new Object({"display": "none"});
+            }
+        }
+
+        """,
         Output('about-overlay', 'style'),
         Input("about-btn", "n_clicks"),
         Input("about-close-btn", "n_clicks"),
         prevent_initial_call=True
     )
-    def handle_about_overlay(about_btn, about_close_btn):
-        """
-        Handles visibility of about overlay.
-
-        Parameters
-        ----------
-        about_btn : int or None
-            Number of times the "About" button has been clicked.
-        about_close_btn : int or None
-            Number of times the "close about" button has been clicked.
-
-        Returns
-        -------
-        dict or dash.no_update
-            CSS Style dict for about-overlay.
-        """
-
-        trigger = ctx.triggered_id
-
-        if trigger == 'about-btn':
-            return {
-                'position': 'fixed',
-                'inset': 0,
-                'backgroundColor': 'rgba(0,0,0,0.6)',
-                'zIndex': 10000,
-                'display': 'flex',
-                'justifyContent': 'center',
-                'alignItems': 'center',
-                'padding': '24px'
-                }
-        else:
-            return {"display": "none"}
 
 
     @app.callback(
