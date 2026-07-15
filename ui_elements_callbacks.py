@@ -51,30 +51,32 @@ def register_ui_elements_callbacks(app):
     )
  
 
-    @app.callback(
+    """
+    Clientside callback: sync_dropdown_to_view(active_view, choices):
+    Synchronize layout dropdown value when switching graph views.
+
+    Parameters
+    ----------
+    active_view : str
+        Currently selected view from the graph view selector.
+    choices : dict
+        Mapping of view name to layout.
+
+    Returns
+    -------
+    str
+        Current layout from layout-selector ui component.
+    """
+    app.clientside_callback(
+        """
+        function(active_view, choices) {
+            return (choices || new Object({}))[active_view] || 'dagre'
+        }
+        """,
         Output('layout-selector', 'value'),
         Input('graph-view-selector', 'value'),
         State('layout-choices', 'data'),
     )
-    def sync_dropdown_to_view(active_view, choices):
-        """
-        Synchronize layout dropdown value when switching graph views.
-
-        Parameters
-        ----------
-        active_view : str
-            Currently selected view from the graph view selector.
-        choices : dict
-            Mapping of view name to layout.
-
-        Returns
-        -------
-        str
-            Current layout from layout-selector ui component.
-        """
-        
-        choices = choices or {}
-        return choices.get(active_view, 'dagre')
 
 
     @app.callback(
