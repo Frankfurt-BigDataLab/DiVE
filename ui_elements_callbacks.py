@@ -157,7 +157,96 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    @app.callback(
+    """
+    Clientside callback: lightbox(coin_data, die_data, close_clicks, edge_mode):
+    Show or hide overlay with image, when nodes are clicked.
+
+    Parameters
+    ----------
+    coin_data : dict or None
+        Node data for the tapped coin node from coin cytoscape instance.
+    die_data : dict or None
+        Node data for the tapped die node from die cytoscape instance.
+    close_clicks : int or None
+        Number of clicks on the lightbox close button.
+    edge_mode : str
+        String contains currently selected edge mode for coin-view. Is either front, back or both.
+
+    Returns
+    -------
+    dict
+        Style dictionary for the lightbox container.
+    list of dash components
+        html.img's components to render inside lightbox body
+    """
+    app.clientside_callback(
+        """
+        function(coin_data, die_data, close_clicks, edge_mode) {
+            const trigger = dash_clientside.callback_context.triggered_id;
+
+            if (trigger == 'lightbox-close') {
+                return [new Object({'display': 'none'}), []];
+            }
+
+            console.info('test');
+            var url = undefined;
+            var base_style = new Object({
+                'position': 'fixed', 
+                'inset': 0,
+                'background': 'rgba(0,0,0,0.6)',
+                'zIndex': 9999, 
+                'justifyContent': 'center', 
+                'alignItems': 'center',
+                'padding': '24px', 
+                'display': 'none'
+            });
+
+            const data = (trigger == 'cy-coins') ? coin_data : die_data;
+
+            if (!data) {
+                return [new Object({'display': 'none'}), []];
+            }
+
+            if (data['bg_die'] != undefined) {
+                // Die node
+                url = data['bg_die'];
+            } else if (edge_mode == 'front' || edge_mode == 'back') {
+                // Coin node, edge mode not both
+                url = data['bg_' + edge_mode];
+            } else {
+                // Coin node, edge mode both
+                const url_front = data['bg_front'];
+                const url_back = data['bg_back'];
+
+                if (url_front && url_back) {
+                    // Generate structure for the frontend
+                    const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url_front, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}, {'props': {'key': String(crypto.randomUUID()), 'src': url_back, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
+                    base_style['display'] = 'flex';
+                    return [base_style, children]
+                } else if (url_front) {
+                    // Fallback: Only front available
+                    url = url_front;
+                } else if (url_back) {
+                    // Fallback: Only back available
+                    url = url_back;
+                } else {
+                    // Last option: No image available. Keep lightbox hidden
+                    return [{'display' : 'none'}, []];
+                }
+            }
+
+            if (!url) {
+                // Final checkpoint: Keep lightbox hidden, if no image available
+                return [{'display' : 'none'}, []];
+            }
+
+            // Generate structure for the frontend
+            const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
+            base_style['display'] = 'flex';
+            return [base_style, children];
+
+        }
+        """,
         Output('lightbox', 'style'),
         Output('lightbox-body', 'children'),
         Input('cy-coins', 'tapNodeData'),
@@ -166,93 +255,6 @@ def register_ui_elements_callbacks(app):
         State('edge-mode', 'value'),
         prevent_initial_call=True
     )
-    def lightbox(coin_data, die_data, close_clicks, edge_mode):
-        """
-        Show or hide overlay with image, when nodes are clicked.
-
-        Parameters
-        ----------
-        coin_data : dict or None
-            Node data for the tapped coin node from coin cytoscape instance.
-        die_data : dict or None
-            Node data for the tapped die node from die cytoscape instance.
-        close_clicks : int or None
-            Number of clicks on the lightbox close button.
-        edge_mode : str
-            String contains currently selected edge mode for coin-view. Is either front, back or both.
-
-        Returns
-        -------
-        dict
-            Style dictionary for the lightbox container.
-        list of dash components
-            html.img's components to render inside lightbox body
-        """
-
-        trigger = ctx.triggered_id
-        url = None
-        base_style={
-        'position': 'fixed', 'inset': 0,
-        'background': 'rgba(0,0,0,0.6)',
-        'zIndex': 9999, 'justifyContent': 'center', 'alignItems': 'center',
-        'padding': '24px', 'display': 'none'
-        }
-
-        # Close button clicked -> hide overlay
-        if trigger == 'lightbox-close':
-            return {'display': 'none'}, []
-
-        # set data based on what instance triggered callback
-        data = coin_data if trigger == 'cy-coins' else die_data
-        if not data:
-            return {'display': 'none'}, []
-
-        # case 1: die nodes always use this
-        if 'bg_die' in data:
-            url = data.get('bg_die')
-        # case 2: for coin nodes and edge mode is front or back
-        elif edge_mode == 'front' or edge_mode == 'back':
-            url = data.get(f'bg_{edge_mode}')        
-        
-        else:  # case 3: for coin nodes and edge mode is both
-            front_url= data.get('bg_front')
-            back_url = data.get('bg_back')
-            # show both pictures if available
-            if front_url and back_url:
-                children = html.Div(
-                    [
-                        html.Img(
-                            src=front_url,
-                            style={'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'},
-                            key=str(uuid4())
-                        ) if front_url else html.Div(),
-                        html.Img(
-                            src=back_url,
-                            style={'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'},
-                            key=str(uuid4())
-                        ) if back_url else html.Div(),
-                    ],
-                )
-                style = dict(base_style, display='flex')
-                return style, [children]
-            # fallback if only one or no image exists
-            elif front_url:
-                url = front_url
-            elif back_url:
-                url = back_url
-            else:
-                return {'display': 'none'}, []
-            
-        # only one picture to display
-        if not url:
-            return {'display': 'none'}, []
-        img = html.Img(
-            src=url,
-            style={'maxWidth': '90vw', 'maxHeight': '90vh', 'objectFit': 'contain'},
-            key=str(uuid4())
-        )
-        style = dict(base_style, display='flex')
-        return style, [img]
 
 
     @app.callback(
@@ -439,8 +441,6 @@ def register_ui_elements_callbacks(app):
         """
         function(upload_data, upload_new_csv_clicks, test_dive_clicks, start_app_overlay_close_btn) {
             const trigger = dash_clientside.callback_context.triggered_id;
-
-            console.info(upload_data);
 
             if (trigger == 'upload-new-csv') {
                 return new Object({
