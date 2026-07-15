@@ -79,36 +79,42 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    @app.callback(
+    """
+    Clientside callback: add_custom_color(n_clicks, color_input, color_list):
+    Add a new custom color to the color store.
+
+    Parameters
+    ----------
+    n_clicks : int or None
+        Number of times the "add color" button has been clicked.
+    color_input : str or None
+        The color name or identifier entered by the user.
+    color_list : list of str or None
+        Current list of custom colors stored in custom-colors-store.
+
+    Returns
+    -------
+    list of str
+        Updated list of custom colors.
+    """
+    app.clientside_callback(
+        """
+        function(n_clicks, color_input, color_list) {
+            console.info(color_list);
+            color_list = color_list || [];
+            if (!color_input || color_list.indexOf(color_input) != -1) {
+                return color_list;
+            } else {
+                return (color_list.concat(color_input));
+            }
+        }
+        """,
         Output('custom-colors-store', 'data'),
         Input('add-color-button', 'n_clicks'),
         State('new-color-input', 'value'),
         State('custom-colors-store', 'data'),
         prevent_initial_call=True
     )
-    def add_custom_color(n_clicks, color_input, color_list):
-        """
-        Add a new custom color to the color store.
-
-        Parameters
-        ----------
-        n_clicks : int or None
-            Number of times the "add color" button has been clicked.
-        color_input : str or None
-            The color name or identifier entered by the user.
-        color_list : list of str or None
-            Current list of custom colors stored in custom-colors-store.
-
-        Returns
-        -------
-        list of str
-            Updated list of custom colors.
-        """
-
-        if not color_input or color_input in color_list:
-            return color_list
-        return color_list + [color_input]
-
 
 
     #     Clientside callback: render_custom_color_dropdowns(colors, coins_data, dies_data, view, options):
