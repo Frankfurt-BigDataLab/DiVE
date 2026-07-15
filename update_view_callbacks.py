@@ -133,16 +133,8 @@ def register_update_view_callbacks(app):
     )
 
 
-    @app.callback(
-        Output('cy-coins', 'style'),
-        Output('cy-dies', 'style'),
-        Output('scale-weighted-edges-container', 'style'),
-        Output('edge-mode-container', 'style'),
-        Output('color-nodes-container', 'style'),
-        Input('graph-view-selector', 'value'),
-        )
-    def toggle_visible_view(view):
-        """
+    """
+        Clientside callback: toggle_visible_view(view):
         Toggle visibility of coin- and die-view (cytoscape instances) and associated UI-controls.
 
         Parameters
@@ -162,13 +154,44 @@ def register_update_view_callbacks(app):
             Style for the edge-mode container.
         dict
             Style for the color-nodes container.
+    """
+    app.clientside_callback(
         """
-         
-        base = {'width': '100%', 'height': '100%'}
-        if view == 'dies':
-            return {**base, 'display': 'none'}, {**base, 'display': 'block'}, {'display': 'block'}, {'display': 'none'}, {'display': 'none'}
-        else:
-            return {**base, 'display': 'block'}, {**base, 'display': 'none'}, {'display': 'none'}, {'display': 'block'}, {'display': 'block'}
+        function(view) {
+
+            // Prepare the style objects
+            var obj_cy_coins = new Object({'width': '100%', 'height': '100%'});
+            var obj_cy_dies = new Object({'width': '100%', 'height': '100%'});
+            var obj_scale_weighted_edges_container = new Object({});
+            var obj_edge_mode_container = new Object({});
+            var obj_color_nodes_container = new Object({});
+
+            if (view == 'dies') {
+                // Hide the coin view, the edge-mode and the color nodes containers 
+                obj_cy_coins['display'] = 'none';
+                obj_cy_dies['display'] = 'block';
+                obj_scale_weighted_edges_container['display'] = 'block';
+                obj_edge_mode_container['display'] = 'none';
+                obj_color_nodes_container['display'] = 'none';
+            } else {
+                // Hide the die view and the scale edges container
+                obj_cy_coins['display'] = 'block';
+                obj_cy_dies['display'] = 'none';
+                obj_scale_weighted_edges_container['display'] = 'none';
+                obj_edge_mode_container['display'] = 'block';
+                obj_color_nodes_container['display'] = 'block';
+            }
+            return [obj_cy_coins, obj_cy_dies, obj_scale_weighted_edges_container, obj_edge_mode_container, obj_color_nodes_container];
+        
+        }
+        """,
+        Output('cy-coins', 'style'),
+        Output('cy-dies', 'style'),
+        Output('scale-weighted-edges-container', 'style'),
+        Output('edge-mode-container', 'style'),
+        Output('color-nodes-container', 'style'),
+        Input('graph-view-selector', 'value'),
+        )
 
 
     @app.callback(
@@ -392,7 +415,98 @@ def register_update_view_callbacks(app):
         return stylesheet_coins, stylesheet_dies, stats_children, nx_to_elements(updated_die_graph, 'all'), hidden_out
 
 
-    @app.callback(
+    """
+    Clientside callback: set_layout(selected_layout, active_view, auto_layout_toggle):
+    Set the layout of the coin and die cytoscape instances.
+
+    Parameters
+    ----------
+    selected_layout : str
+        String contains requested layout from layout-selector ui component.
+    active_view : str
+        Currently selected view from the graph view selector.
+    auto_layout_toggle : list
+        List contains 'on' if checklist is clicked, else empty.
+
+    Returns
+    -------
+    dict 
+        Layout configuration for the coin cytoscape instance
+    dict
+        Layout configuration for the die cytoscape instance.
+    """
+    app.clientside_callback(
+        """
+        function(selected_layout, active_view, auto_layout_toggle) {
+
+            // If indexOf returns -1, auto layout is deactivated
+            //const auto_enabled = (auto_layout_toggle || []).indexOf('on') != -1;
+
+            // Prepare layout data object
+            var obj_layout = new Object({'name': selected_layout, 'fit': true, 'padding': 30});
+
+            // Depending on the selected layout, add additional data for cytoscape
+            switch (selected_layout) {
+                case 'concentric':
+                    obj_layout['minNodeSpacing'] = 30;
+                    break;
+                case 'grid':
+                    obj_layout['avoidOverlap'] = true;
+                    break;
+                case 'circle':
+                    obj_layout['avoidOverlap'] = true;
+                    break;
+                case 'cose':
+                    obj_layout['randomize'] = false;
+                    break;
+                case 'cose-bilkent':
+                    obj_layout['randomize'] = false;
+                    obj_layout['idealEdgeLength'] = 240;
+                    obj_layout['edgeElasticity'] = 0.45;
+                    obj_layout['nodeRepulsion'] = 12000;
+                    obj_layout['nestingFactor'] = 0.1;
+                    obj_layout['gravity'] = 0.25;
+                    obj_layout['numIter'] = 2500;
+                    obj_layout['tile'] = true;
+                    obj_layout['tilingPaddingVertical'] = 20;
+                    obj_layout['tilingPaddingHorizontal'] = 20;
+                    obj_layout['gravityRange'] = 3.8;
+                    obj_layout['gravityCompound'] = 1.0;
+                    obj_layout['gravityRangeCompound'] = 3.0;
+                    obj_layout['animate'] = false;
+                    break;
+                case 'dagre':
+                    obj_layout['rankDir'] = 'LR';          // LR (left→right) or TB (top→bottom)
+                    obj_layout['rankSep'] = 180;           // separation between ranks (rows and columns)
+                    obj_layout['nodeSep'] = 60;            // separation within a rank
+                    obj_layout['edgeSep'] = 20;
+                    obj_layout['ranker'] = 'network-simplex';
+                    obj_layout['animate'] = false;
+                    break;
+                case 'klay':
+                    obj_layout['animate'] = false;
+                    const obj_klay = new Object({
+                        'direction': 'RIGHT',        // RIGHT, DOWN, LEFT, UP
+                        'nodePlacement': 'LINEAR_SEGMENTS',
+                        'edgeRouting': 'ORTHOGONAL', 
+                        'spacing': 60,               
+                        'borderSpacing': 20,
+                        'crossingMinimization': 'LAYER_SWEEP'});
+                    obj_layout['klay'] = obj_klay;
+                    break;
+            } 
+
+            if (active_view == 'coins') {
+                return [obj_layout, dash_clientside.no_update];
+            } else if (active_view == 'dies') {
+                return [dash_clientside.no_update, obj_layout];
+            } else {
+                return [dash_clientside.no_update, dash_clientside.no_update];
+            }
+
+        }
+
+        """,
         Output('cy-coins', 'layout'),
         Output('cy-dies', 'layout'),
         Input('layout-selector', 'value'),
@@ -400,42 +514,5 @@ def register_update_view_callbacks(app):
         State('auto-layout-toggle', 'value'),
         prevent_initial_call=True
     )
-    def set_layout(selected_layout, active_view, auto_layout_toggle):
-        """
-        Set the layout of the coin and die cytoscape instances.
 
-        Parameters
-        ----------
-        selected_layout : str
-            String contains requested layout from layout-selector ui component.
-        active_view : str
-            Currently selected view from the graph view selector.
-        auto_layout_toggle : list
-            List contains 'on' if checklist is clicked, else empty.
 
-        Returns
-        -------
-        dict 
-            Layout configuration for the coin cytoscape instance
-        dict
-            Layout configuration for the die cytoscape instance.
-        """
-
-        auto_enabled = 'on' in (auto_layout_toggle or [])
-        layout = build_layout(selected_layout)
-
-        # If auto-layout is off, only change layout on layout-selector
-        if not auto_enabled:
-            if ctx.triggered_id == 'layout-selector':
-                        if active_view == 'coins':
-                            return layout, no_update
-                        elif active_view == 'dies':
-                            return no_update, layout
-            else:
-                return no_update, no_update
-        
-        # Apply layout only to the currently active view
-        if active_view == 'coins':
-            return layout, no_update
-        else:
-            return no_update, layout
