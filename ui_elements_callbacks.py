@@ -529,32 +529,38 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    @app.callback(
+    """
+    Clientside callback: render_upload(upload_signal):
+    Renders new upload component on upload
+
+    Parameters
+    ----------
+    upload_signal : int
+        Changes on csv upload
+
+    Returns
+    -------
+    Component
+        Dash Upload component rendered inside the upload container.
+    """
+    return html.Div(
+        [
+            dcc.Upload(
+                id="upload-data",
+                children=html.Button("Choose CSV", style={'margin': '10px'}),
+                multiple=False,
+            ),
+            html.Button("Test DiVE", id="test-dive-button", n_clicks=0, style={'margin': '10px'}),
+        ],
+        style={'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}
+    )
+    app.clientside_callback(
+        """
+        function(upload_signal) {
+            return {'props': {'children': [{'props': {'children': {'props': {'children': 'Choose CSV', 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, 'id': 'upload-data', 'multiple': false}, 'type': 'Upload', 'namespace': 'dash_core_components'}, {'props': {'children': 'Test DiVE', 'id': 'test-dive-button', 'n_clicks': 0, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}], 'style': {'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}}, 'type': 'Div', 'namespace': 'dash_html_components'};
+        }
+        """,
         Output("upload-container", "children"),
         Input("upload-signal", "data"),
     )
-    def render_upload(upload_signal):
-        """
-        Renders new upload component on upload
 
-        Parameters
-        ----------
-        upload_signal : int
-            Changes on csv upload
-
-        Returns
-        -------
-        Component
-            Dash Upload component rendered inside the upload container.
-        """
-        return html.Div(
-            [
-                dcc.Upload(
-                    id="upload-data",
-                    children=html.Button("Choose CSV", style={'margin': '10px'}),
-                    multiple=False,
-                ),
-                html.Button("Test DiVE", id="test-dive-button", n_clicks=0, style={'margin': '10px'}),
-            ],
-            style={'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}
-        )
