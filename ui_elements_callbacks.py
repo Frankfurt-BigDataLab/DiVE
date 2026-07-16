@@ -263,54 +263,71 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    @app.callback(
+    """
+    Clientside callback: def display_node_data(data_coin, data_die):
+    Update node-info-box when hovering over nodes.
+
+    Parameters
+    ----------
+    data_coin : dict or None
+        Node data for hovered over node in coin view.
+    data_die : dict or None
+        Node data for hovered over node in die view.
+
+    Returns
+    -------
+    dash.html.Div or str
+        A component showing the node label and a list of attributes or user instructions.
+    """
+    app.clientside_callback(
+        """
+        function(data_coin, data_die) {
+        
+            const trigger = dash_clientside.callback_context.triggered_id;
+            // Prepare variable for coin / die data
+            var data = undefined;
+            
+            // Depending on the context, load the mouseOverNodeData
+            if (trigger == 'cy-dies') {
+                data = data_die;
+            } else if (trigger == 'cy-coins') {
+                data = data_coin;
+            } else {
+                data = data_die || data_coin;
+            }
+
+            if (!data) {
+                // Fallback: No data available
+                return 'Hover over a node to see details';
+            }
+
+            const label = data['label'];
+            
+            // Set of attributes that are not included in the info box
+            const skip_keys = new Set(['id', 'label', 'bg_front', 'bg_back', 'bg_split', 'timeStamp', 'bg_die', 'coin_ids_string']);
+
+            // Prepare array with node info lines
+            var items = [];
+
+            for (const key of Object.keys(data)) {
+                // Should the attribute (key) be included in node info box?
+                if (!skip_keys.has(key)) {
+                    // If attribute value is an array, use the stringified version instead
+                    const value = Array.isArray(data[key]) ? data[key].toString() : data[key];
+                    // Add the html struct with the key/value pair to the items array
+                    items.push({'props': {'children': [{'props': {'children': key + ': '}, 'type': 'Strong', 'namespace': 'dash_html_components'}, value]}, 'type': 'Li', 'namespace': 'dash_html_components'});
+                }
+            }
+            
+            // Return the label and the items array in its own div
+            return {'props': {'children': [{'props': {'children': label}, 'type': 'H4', 'namespace': 'dash_html_components'}, {'props': {'children': items, 'style': {'margin': 0, 'paddingLeft': '18px'}}, 'type': 'Ul', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'};
+        }
+        
+        """,
         Output('node-info-box', 'children'),
         Input('cy-coins', 'mouseoverNodeData'),
         Input('cy-dies', 'mouseoverNodeData')
     )
-    def display_node_data(data_coin, data_die):
-        """
-        Update node-info-box when hovering over nodes.
-
-        Parameters
-        ----------
-        data_coin : dict or None
-            Node data for hovered over node in coin view.
-        data_die : dict or None
-            Node data for hovered over node in die view.
-
-        Returns
-        -------
-        dash.html.Div or str
-            A component showing the node label and a list of attributes or user instructions.
-        """
-
-        # Use whichever view triggered callback
-        trig = ctx.triggered_id
-        if trig == 'cy-dies':
-            data = data_die
-        elif trig == 'cy-coins':
-            data = data_coin
-        else:
-            data = data_die or data_coin
-
-        if not data:
-            return "Hover over a node to see details"
-
-        label = data.get('label', 'untitled')
-        # only show attributes in the csv
-        skip_keys = {'id', 'label', 'bg_front', 'bg_back', 'bg_split', 'timeStamp', 'bg_die', 'coin_ids_string'}
-        # build list of node attributes
-        items = []
-        for k, v in data.items():
-            if k in skip_keys:
-                continue
-            items.append(html.Li([html.Strong(f"{k}: "), str(v)]))
-        # display node label + list of node attributes
-        return html.Div([
-            html.H4(f"Node: {label}"),
-            html.Ul(items, style={'margin': 0, 'paddingLeft': '18px'})
-        ])
 
 
     """
@@ -543,17 +560,6 @@ def register_ui_elements_callbacks(app):
     Component
         Dash Upload component rendered inside the upload container.
     """
-    return html.Div(
-        [
-            dcc.Upload(
-                id="upload-data",
-                children=html.Button("Choose CSV", style={'margin': '10px'}),
-                multiple=False,
-            ),
-            html.Button("Test DiVE", id="test-dive-button", n_clicks=0, style={'margin': '10px'}),
-        ],
-        style={'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}
-    )
     app.clientside_callback(
         """
         function(upload_signal) {
