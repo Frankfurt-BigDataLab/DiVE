@@ -159,7 +159,6 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
     for n in die_graph.nodes:
         ids = sorted(str(x) for x in die_graph.nodes[n]["coin_ids"])
         die_graph.nodes[n]["coin_ids"] = ids
-        die_graph.nodes[n]["coin_ids_string"] = "," + ",".join(sorted(ids)) + ","
 
     return die_graph, max_edge_weight
 
