@@ -2,9 +2,7 @@
 This module handles all callbacks that are relevant the UI elements, except the cytoscape instances.
 """
 
-from dash import clientside_callback, Input, Output, State, ctx, no_update, dcc, html
-import networkx as nx
-from uuid import uuid4
+from dash import Input, Output, State
 
 
 def register_ui_elements_callbacks(app):
@@ -39,6 +37,9 @@ def register_ui_elements_callbacks(app):
     app.clientside_callback(
         """
         function(selected, active_view, choices) {
+            if (choices[active_view] == selected) {
+                return dash_clientside.no_update;
+            }
             choices = choices || new Object({});
             choices[active_view] = selected;
             return choices
@@ -117,28 +118,28 @@ def register_ui_elements_callbacks(app):
     )
 
 
-    #     Clientside callback: render_custom_color_dropdowns(colors, coins_data, dies_data, view, options):
-    #     """
-    #     Render dropdowns for every custom color.
+    """
+    Clientside callback: render_custom_color_dropdowns(colors, coins_data, dies_data, view, options):
+    Render dropdowns for every custom color.
 
-    #     Parameters
-    #     ----------
-    #     colors : list of str or None
-    #         List of custom colors stored in custom-colors-store.
-    #     coins_data : dict or None
-    #         Stores graph, node and edge attributes from coins.
-    #     dies_data : dict or None
-    #         Stores graph, node and edge attributes from dies.
-    #     view : str
-    #         Currently selected view from the graph view selector.
-    #     options : list of dict
-    #         List of label-value pairs with the options for the drop-down menus
+    Parameters
+    ----------
+    colors : list of str or None
+        List of custom colors stored in custom-colors-store.
+    coins_data : dict or None
+        Stores graph, node and edge attributes from coins.
+    dies_data : dict or None
+        Stores graph, node and edge attributes from dies.
+    view : str
+        Currently selected view from the graph view selector.
+    options : list of dict
+        List of label-value pairs with the options for the drop-down menus
 
-    #     Returns
-    #     -------
-    #     list of dash.html.Div
-    #         A list of containers, each holding a label and a dropdown for a custom color.
-    #     """
+    Returns
+    -------
+    list of dash.html.Div
+        A list of containers, each holding a label and a dropdown for a custom color.
+    """
     app.clientside_callback(
         """
         function(colors, coins_data, dies_data, view, options) {

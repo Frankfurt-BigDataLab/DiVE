@@ -3,11 +3,8 @@ This module handles all callbacks, that are relevant for updating the cytoscape 
 edge rebuilding, filtering, coloring and layout changes for both coin- and die-view.
 """
 
-from dash import Input, Output, State, no_update, ALL, html
-import networkx as nx
+from dash import Input, Output, State, ALL
 
-from csv_handler import normalize_key
-from graph_handler import create_dies_graph
 
 
 def register_update_view_callbacks(app):
@@ -642,7 +639,7 @@ def register_update_view_callbacks(app):
 
             return [stylesheetCoins, stylesheetDies, cy_die_graph];
         }
-        
+
         """,
         Output('cy-coins', 'stylesheet'),
         Output('cy-dies', 'stylesheet'),
@@ -665,10 +662,47 @@ def register_update_view_callbacks(app):
     )
 
 
-    @app.callback(
+    # Clientside callback: update_stats
+    app.clientside_callback(
+        """
+        function(cy_die_elements, hidden_store, view, graph_data_coins, graph_data_dies, front_column, back_column, front_url_column, back_url_column, edge_mode) {
+            
+            if (!graph_data_coins || !graph_data_dies) {
+                return dash_clientside.no_update;
+            }
+
+            const key_map = graph_data_coins['graph']['key_map'];
+        
+            const front_key = key_map[front_column || 'front die'];
+            const back_key = key_map[back_column || 'back die'];
+            const front_url_key = key_map[front_url_column || 'front img'] ;
+            const back_url_key = key_map[back_url_column || 'back img'] ;
+
+            var stats_list = [];
+
+            const total_coins = graph_data_coins['nodes'].length;
+            const total_dies = graph_data_dies['nodes'].length;
+
+            const visible_coins = cy_die_elements.map(
+                (element) => (element['data']['source'] || undefined) ? element['data']['weight'] : 0
+            ).reduce((a, b) => (a + b), 0);
+
+            const visible_dies = new Set(cy_die_elements.map(
+                (element) => !(element['data']['source'] || undefined) ? element['data']['id'] : undefined
+            )).difference(new Set(hidden_store['dies'].map((element) => (element.split('|')[1])))).size - 1 ;
+            
+            stats_list.push({'props': {'children': 'Total coins: ' + String(total_coins)}, 'type': 'Li', 'namespace': 'dash_html_components'});
+            stats_list.push({'props': {'children': 'Visible coins: ' + String(visible_coins)}, 'type': 'Li', 'namespace': 'dash_html_components'});
+            stats_list.push({'props': {'children': 'Total dies: ' + String(total_dies)}, 'type': 'Li', 'namespace': 'dash_html_components'});
+            stats_list.push({'props': {'children': 'Visible dies: ' + String(visible_dies)}, 'type': 'Li', 'namespace': 'dash_html_components'});
+
+            
+            return {'props': {'children': [{'props': {'children': stats_list, 'style': {'margin': 0, 'paddingLeft': '18px'}}, 'type': 'Ul', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'};
+        }
+        """,
         Output('stats-box', 'children'),
-        Input('hidden-store', 'data'),
-        Input('filter-values-store', 'data'),
+        Input('cy-dies', 'elements'),
+        State('hidden-store', 'data'),
         State('graph-view-selector', 'value'),
         State('graph-store-coins', 'data'),
         State('graph-store-dies', 'data'),
@@ -678,59 +712,6 @@ def register_update_view_callbacks(app):
         State('back-url-column', 'value'),
         State('edge-mode', 'value')
     )   
-    def update_stats(hidden_store, filter_values, view, graph_data_coins, graph_data_dies, front_column, back_column, front_url_column, back_url_column, edge_mode):
-        
-        if not graph_data_coins or not graph_data_dies:
-            return no_update
-        
-        front_key = normalize_key(front_column or "front die")
-        back_key = normalize_key(back_column or "back die")
-        front_url_key = normalize_key(front_url_column or "front img")
-        back_url_key = normalize_key(back_url_column or "back img")
-        
-        coin_graph_full = nx.readwrite.json_graph.node_link_graph(graph_data_coins)
-        die_graph_full = nx.readwrite.json_graph.node_link_graph(graph_data_dies)
-
-
-        # apply attribute based filter to coin graph
-        hide_nodes_by_attr = set()
-        if filter_values:
-            for attr, values in filter_values.items():
-                for node_id, node_data in coin_graph_full.nodes(data=True):
-                    if attr in node_data and str(node_data[attr]) in values:
-                        hide_nodes_by_attr.add(node_id)
-        visible_coins = [node_id for node_id in coin_graph_full.nodes if node_id not in hide_nodes_by_attr]
-        coin_graph_filtered = coin_graph_full.subgraph(visible_coins).copy()
-
-        hidden_store_coins = hidden_store.get("coins", []) # list of coin ids (str)
-        hidden_store_dies = [{"id": x.split('|')[1], "typ": x.split('|')[0]} for x in hidden_store.get("dies", [])]  # list of die obj like {"id":, .., "typ":, ...,}
-
-        dies_graph, biggest_edge_weight = create_dies_graph(coin_graph_filtered, front_key, back_key, hidden_store_coins, hidden_store_dies, front_url_key, back_url_key)
-        
-
-        # compute stats
-        count_coins = coin_graph_filtered.number_of_nodes() - len(hidden_store_coins)
-        count_dies = dies_graph.number_of_nodes() - len(hidden_store_dies)
-
-
-
-
-        if view == 'coins':
-            components = nx.number_connected_components(coin_graph_full) if count_coins else 0
-        else:
-            components = nx.number_connected_components(die_graph_full) if count_dies else 0
-
-        def _stats_list(items):
-            return html.Ul([html.Li(it) for it in items], style={'margin': 0, 'paddingLeft': '18px'})
-
-        stats_children = html.Div([
-            _stats_list([
-                f"Coins: {count_coins}",
-                f"Dies: {count_dies}",
-                f"Connected components: {components}",
-            ])
-        ])
-        return stats_children
     
 
     """
@@ -755,10 +736,12 @@ def register_update_view_callbacks(app):
     """
     app.clientside_callback(
         """
-        function(selected_layout, active_view, auto_layout_toggle) {
+        function(layout_choices, active_view, auto_layout_toggle) {
 
             // If indexOf returns -1, auto layout is deactivated
             //const auto_enabled = (auto_layout_toggle || []).indexOf('on') != -1;
+
+            const selected_layout = layout_choices[active_view];
 
             // Prepare layout data object
             var obj_layout = new Object({'name': selected_layout, 'fit': true, 'padding': 30});
@@ -827,7 +810,7 @@ def register_update_view_callbacks(app):
         """,
         Output('cy-coins', 'layout'),
         Output('cy-dies', 'layout'),
-        Input('layout-selector', 'value'),
+        Input('layout-choices', 'data'),
         State('graph-view-selector', 'value'),
         State('auto-layout-toggle', 'value'),
         prevent_initial_call=True
