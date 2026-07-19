@@ -3,13 +3,11 @@ This module handles all callbacks, that are relevant for updating the cytoscape 
 edge rebuilding, filtering, coloring and layout changes for both coin- and die-view.
 """
 
-from dash import Input, Output, State, ctx, no_update, ALL, dcc, html
+from dash import Input, Output, State, no_update, ALL, html
 import networkx as nx
 
 from csv_handler import normalize_key
-from graph_handler import remove_duplicate_dies, create_dies_graph, nx_to_elements, enrich_images
-from layouts import build_layout
-from styles import base_stylesheet_coins, base_stylesheet_dies, set_hiding_rules, set_color_rules
+from graph_handler import create_dies_graph
 
 
 def register_update_view_callbacks(app):
@@ -85,25 +83,24 @@ def register_update_view_callbacks(app):
     )
 
 
+    """
+    Clientside callback: collect_filter_values(values_list, contents, ids):
+    Collects current selection of all filter dropdowns.
 
-    #     Clientside callback: collect_filter_values(values_list, contents, ids):
-    #     """
-    #     Collects current selection of all filter dropdowns.
+    Parameters
+    ----------
+    values_list : list of list
+        List of selected values for each filter dropdown.
+    contents : str or None
+        base64 encoded string containing uploaded CSV file's content
+    ids : list of dict
+        List of dropdown component IDs, index key represents attribute name.
 
-    #     Parameters
-    #     ----------
-    #     values_list : list of list
-    #         List of selected values for each filter dropdown.
-    #     contents : str or None
-    #         base64 encoded string containing uploaded CSV file's content
-    #     ids : list of dict
-    #         List of dropdown component IDs, index key represents attribute name.
-
-    #     Returns
-    #     -------
-    #     dict
-    #         Mapping of attribute name to a list of selected values.
-    #     """
+    Returns
+    -------
+    dict
+        Mapping of attribute name to a list of selected values.
+    """
     app.clientside_callback(
         """
         function(values_list, contents, ids) {
@@ -194,199 +191,534 @@ def register_update_view_callbacks(app):
         )
 
 
-    @app.callback(
-        Output('cy-coins', 'stylesheet'),
-        Output('cy-dies', 'stylesheet'),
-        Output('stats-box', 'children'),
-        Output('cy-dies', 'elements', allow_duplicate=True),
+    # Clientside callback: update_fildered_store
+    app.clientside_callback(
+        """
+            function(filter_values, graph_store_coins) {
+
+                var filtered_store = [];
+
+                if (!graph_store_coins) {
+                    return dash_clientside.no_update;
+                }
+
+                const hidePairs = new Set();
+
+                for (const key of Object.keys(filter_values)) {
+                    for (const value of filter_values[key]) {
+                        hidePairs.add(key + '|' + value);    
+                    }
+                }
+
+                const nodes = graph_store_coins['nodes'];
+
+                for (const node of nodes) {
+                    for (const key of Object.keys(node)) {
+                        const value = key + '|' + node[key];
+                        if (hidePairs.has(value)) {
+                            filtered_store.push(node['id']);
+                        }
+                    }
+                }
+
+                return filtered_store;
+
+            }
+        """,
+        Output('filtered-store', 'data'),
+        Input('filter-values-store', 'data'),
+        State('graph-store-coins', 'data'),
+        prevent_initial_call=True
+    )
+
+
+    # Clientside callback: update_hidden_store
+    app.clientside_callback(
+        """
+        function(show_click, hide_click, unhide_click, view, selected_nodes_coins, selected_nodes_dies, hidden_store, coin_graph, die_graph) {
+
+            if (!hidden_store) {
+                return dash_clientside.no_update;
+            }
+            
+            var hidden_store_coins = new Set(hidden_store['coins'] || []);
+            var hidden_store_dies = new Set(hidden_store['dies'] || []);
+
+            const trigger = dash_clientside.callback_context.triggered_id;
+
+            if (trigger == 'reset-selection-button') {
+                hidden_store_coins = new Set();
+                hidden_store_dies = new Set();
+            } else if (trigger == 'hide-selection-button') {
+                if (view == 'coins') {
+                    for (const coin of selected_nodes_coins || []) {
+                        if (coin['id']) {
+                            hidden_store_coins.add(String(coin['id']));
+                        }
+                    }
+                } else if (view == 'dies') {
+                    for (const die of selected_nodes_dies || []) {
+                        if (die['id']) {
+                            hidden_store_dies.add(String(die['typ']) + '|' + String(die['id']));
+                        }
+                    }
+                }
+            } else if (trigger == 'show-only-selection-button') {
+                if (view == 'coins') {
+
+                    var remove_coins = new Set(coin_graph['nodes'].map((node) => node['id']) || []);
+
+                    for (const coin of selected_nodes_coins || []) {
+                        if (coin['id']) {
+                            remove_coins.delete(String(coin['id']));
+                        }
+                    }
+
+                    hidden_store_coins = hidden_store_coins.union(remove_coins);
+
+                } else if (view == 'dies') {
+                
+                    var remove_dies = new Set(die_graph['nodes'].map((node) => String(node['typ']) + '|' + String(node['id'])) || []);
+                    
+                    console.info(remove_dies);
+
+                    for (const die of selected_nodes_dies || []) {
+                        if (die['id']) {
+                            remove_dies.delete(String(die['typ']) + '|' + String(die['id']));
+                        }
+                    }
+
+                    hidden_store_dies = remove_dies;
+
+                }
+            }
+
+            return {'coins' : Array.from(hidden_store_coins), 'dies' : Array.from(hidden_store_dies)};
+            
+        }
+        """,
         Output('hidden-store', 'data'),
-        Input('upload-new-csv', 'n_clicks'),
         Input('show-only-selection-button', 'n_clicks'),
         Input('hide-selection-button', 'n_clicks'),
         Input('reset-selection-button', 'n_clicks'),
-        Input('graph-view-selector', 'value'),
+        State('graph-view-selector', 'value'),
+        State('cy-coins', 'selectedNodeData'),
+        State('cy-dies', 'selectedNodeData'),
+        State('hidden-store', 'data'),
+        State('graph-store-coins', 'data'),
+        State('graph-store-dies', 'data')
+    )
+
+    # Clientside callback: update_color_rules
+    app.clientside_callback(
+        """
+        function(color_values_list, color_ids) {
+
+            var color_rules = [];
+
+            for (let ix = 0; ix < color_ids.length; ++ix) {
+                var color_id = color_ids[ix]['index'];
+                var conditions = color_values_list[ix] || [];
+                for (const condition of conditions) {
+                    
+                    const attribute = condition.split('=')[0] || undefined;
+                    const value = condition.split('=')[1] || undefined;
+
+                    if (attribute && value) {
+                        const obj_condition = new Object({
+                            'selector' : 'node[' + attribute + '="' + value + '"]',
+                            'style': {'border-color': color_id,}
+                        });
+
+                        color_rules.push(obj_condition);
+                    }
+                }
+            }
+
+            return color_rules;
+        }
+        """,
+        Output('color-rules-store', 'data'),
         Input({'type': 'color-dropdown', 'index': ALL}, 'value'),
-        Input('filter-values-store', 'data'),
-        Input('edge-mode', 'value'),
-        Input('scale-weighted-edges', 'value'),
         State({'type': 'color-dropdown', 'index': ALL}, 'id'),
+        prevent_initial_call=True
+    )
+
+
+    """
+    Clientside callback: update_styles(upload_new_csv_click, show_click, hide_click, unhide_click, view, color_values_list,
+                            edge_mode, scale_weighted_edges, filtered_store, hidden, filter_store, color_ids, graph_data_coins, graph_data_dies,
+                            front_column, back_column, front_url_column, back_url_column, selected_nodes_coins,
+                            selected_nodes_dies, dies_elements_current):
+    Update die elementslist, coin- and die-stylsheet, statistics and hidden stores.
+    This callback triggers upon any selection button, view change, changes in the dropdown's, changing edge options.
+
+    Parameters
+    ----------
+    upload_new_csv_click : int or None
+        Number of clicks on the 'upload new csv' button.
+    show_click : int or None
+        Number of clicks on the 'show only selection' button.
+    hide_click : int or None
+        Number of clicks on the 'hide selection' button.
+    unhide_click : int or None
+        Number of clicks on the "reset selection" button.
+    view : str
+        Currently selected view from the graph view selector.
+    color_values_list : list of list of str
+        Each element in the list is a list of condition strings (looking like attr=value) for a particular color.
+        Nodes with the logical conjuction of attribute values should be colored.
+    filter_store : dict
+        Mapping of attribute name to a list of selected values.
+    edge_mode : str
+        String contains currenty selected edge mode for coin-view. Is either front, back or both.
+    scale_weighted_edges : list
+        List contains 'on' if checklist is clicked, else empty.
+    color_ids : list of dict
+        IDs of the color-dropdown components (used to map to attributes).
+    graph_data_coins : dict or None
+        Stores graph, node and edge attributes from coins.
+    graph_data_dies : dict or None
+        Stores graph, node and edge attributes from dies.
+    front_column : str or None
+        Text in 'front-column' input fields.
+    back_column : str or None
+        Text in 'front-column' input fields.
+    front_url_column : str or None
+        Text in 'front-url-column' input fields.
+    back_url_column : str or None
+        Text in 'back-url-column' input fields.
+    selected_nodes_coins : list of dict or None
+        Selected nodes in the coin cytoscape instance.
+    selected_nodes_dies : list of dict or None
+        Selected nodes in the die cytoscape instance.
+    hidden : dict or None
+        Previously stored hidden coin and die information.
+    dies_elements_current : list of dict or None
+        Current elementlist from die cytoscape instance.
+
+    Returns
+    -------
+    list of dict
+        Stylesheet for the coin cytoscape instance.
+    list of dict
+        Stylesheet for the die cytoscape instance.
+    dash.html.Div
+        Children for the stats box, containing statistics.
+    list of dict
+        Elementlist from die cytoscape instance after updating.
+    dict
+        Updated stored hidden coin and die information.
+    """
+    app.clientside_callback(
+        """
+        function(upload_new_csv_click, scale_weighted_edges, filtered_store, hidden, color_rules, view, edge_mode, graph_data_coins, graph_data_dies, front_column, back_column, front_url_column, back_url_column, dies_elements_current) {
+
+            const trigger = dash_clientside.callback_context.triggered_id;
+
+            if (trigger == 'upload-new-csv' || !graph_data_coins) {
+                return [dash_clientside.no_update, dash_clientside.no_update, dash_clientside.no_update];
+            }
+
+            const key_map = graph_data_coins['graph']['key_map'];
+
+            const front_key = key_map[front_column || 'front die'];
+            const back_key = key_map[back_column || 'back die'];
+            const front_url_key = key_map[front_url_column || 'front img'] ;
+            const back_url_key = key_map[back_url_column || 'back img'] ;
+
+            const filtered_coins = new Set(filtered_store);
+
+            const hidden_store_coins = new Set(hidden['coins']).union(filtered_coins);
+            const hidden_store_dies = hidden['dies'];
+            const hidden_store_dies_ids = new Set(hidden_store_dies.map((element) => element.split('|')[1]));
+
+            const coin_graph_nodes = graph_data_coins['nodes'];
+            const die_graph_nodes = graph_data_dies['nodes'];
+
+            const coin_graph_edges = graph_data_coins['links'];
+            const die_graph_edges = graph_data_dies['links'];
+
+
+            // Define the base stylesheet for the coin graph
+            var stylesheetCoins = [
+                {
+                    'selector': 'node', 
+                    'style': {
+                        'label': 'data(label)',
+                        'width': 200, 
+                        'height': 200,
+                        'border-width': 4, 
+                        'border-color': 'black'
+                    }
+                },
+                {
+                    'selector': 'edge',
+                    'style': {
+                        'label': 'data(label)',
+                        'font-size': 12,
+                        'min-zoomed-font-size': 8,
+                        'text-rotation': 'autorotate',
+                        'line-color': 'black',
+                        'text-margin-y': -10,
+                        'width': 2,
+                    }
+                },
+                {
+                    'selector': ':selected', 
+                    'style': {
+                        'border-width': 8, 
+                        "background-color": "#999"
+                    }
+                }
+                ];
+
+            // Add images depending on edge mode
+            if (edge_mode == 'back' || edge_mode == 'both') {
+                stylesheetCoins.push({
+                'selector': 'node[bg_back]',
+                'style': {
+                    'background-image': 'data(bg_back)',
+                    'background-fit': 'cover',   
+                    'background-clip': 'node',
+                    'background-opacity': 1,
+                }
+            });
+            }
+
+            if (edge_mode == 'front' || edge_mode == 'both') {
+                stylesheetCoins.push({
+                'selector': 'node[bg_front]',
+                'style': {
+                    'background-image': 'data(bg_front)',
+                    'background-fit': 'cover',   
+                    'background-clip': 'node',
+                    'background-opacity': 1,
+                }
+            });
+            }
+
+            if (edge_mode == 'both') {
+                stylesheetCoins.push({
+                'selector': 'node[bg_split]',
+                'style': {
+                    'background-image': 'data(bg_split)',
+                    'background-fit': 'cover',   
+                    'background-clip': 'node',
+                    'background-opacity': 1,
+                }
+            });
+            }
+
+            // Define the base stylesheet for the die graph
+
+            var stylesheetDies = [
+                {
+                    'selector': 'node', 
+                    'style': {
+                        'label': 'data(label)'
+                    }
+                },
+                {
+                    'selector': 'edge',
+                    'style': {
+                        'label': 'data(weight)',
+                        'font-size': 12,
+                        'min-zoomed-font-size': 8,
+                        'text-rotation': 'autorotate',
+                        'line-color': 'black',
+                        'text-margin-y': -15,
+                        'width': 2,
+                        'border-color': 'black'
+                    }
+                },
+                {
+                    'selector': 'node[bg_die]', 
+                    'style': {
+                        'background-image': 'data(bg_die)',
+                        'background-fit': 'cover',
+                        'background-opacity': 1,
+                        'width': 200,
+                        'height': 200,
+                        'border-width': 4,
+                        'text-background-color': '#ffffff',
+                        'text-background-opacity': 0.5,
+                        'text-background-shape': 'round-rectangle'
+                    }
+                },
+                {
+                    'selector': ':selected', 
+                    'style': {
+                        'border-width': 8, 
+                        "background-color": "#999"
+                    }
+                },
+                ]
+
+
+            for (const color_rule of color_rules) {
+                stylesheetCoins.push(color_rule);
+            }    
+            
+            var edge_weights = new Map();
+            var max_edge_weight = 0;
+
+            for (const coin of coin_graph_nodes) {
+                if (hidden_store_coins.has(coin['id'])) {
+                    stylesheetCoins.push(
+                        {'selector': 'node[id="' + coin['id'] + '"]', 'style': {'display': 'none'}}
+                    );
+                } else {
+                    var key = coin[front_key] + "|" + coin[back_key];
+                    edge_weights.set(key, edge_weights.get(key) + 1 || 1);
+                    max_edge_weight = edge_weights.get(key) > max_edge_weight ? edge_weights.get(key) : max_edge_weight;
+                }
+
+            }
+
+            for (const die of die_graph_nodes) {
+                if (hidden_store_dies_ids.has(die['id'])) {
+                    stylesheetDies.push(
+                        {'selector': 'node[id="' + die['id'] + '"]', 'style': {'display': 'none'}}
+                    );
+                    stylesheetCoins.push(
+                        {'selector': 'node[' + die['typ'] + '="' + die['id'] + '"]', 'style': {'display': 'none'}}
+                    );
+                    
+                } 
+            }
+
+            if ((scale_weighted_edges || []).indexOf('on') != -1) {
+                console.info('scale on');
+                stylesheetDies.push({
+                    'selector': 'edge',
+                    'style': {
+                        'width': 'mapData(weight, 0, ' + max_edge_weight + ', 1, 20)'
+                    }
+                })
+            }
+            
+            var cy_die_graph = [];
+
+            var skipped_dies = new Set();
+
+            console.info(hidden_store_coins);
+
+            for (const node of die_graph_nodes) {
+                console.info(node);
+                var obj_data = structuredClone(node);
+                obj_data['label'] = obj_data['id'];
+
+                var coin_list = new Set();
+                
+                for (const coin_id of node['coin_ids']) {
+                    if (!hidden_store_coins.has(coin_id)) {
+                        coin_list.add(coin_id);
+                    }
+                }
+
+                obj_data['coin_ids'] = Array.from(coin_list);
+
+                if (obj_data['coin_ids'].length != 0) {
+                    cy_die_graph.push({'data': obj_data});
+                } else {
+                    skipped_dies.add(obj_data['id']);
+                }
+            }
+
+            for (const link of graph_data_dies['links']) {
+                var obj_data = structuredClone(link);
+
+                const source = obj_data['source'];
+                const target = obj_data['target'];
+                
+                const edge_weight = (edge_weights.get(source + '|' + target) || 0) + (edge_weights.get(target + '|' + source) || 0) ;
+                obj_data['weight'] = edge_weight
+                
+                if (edge_weight > 0 && !skipped_dies.has(source) && !skipped_dies.has(target)) {
+                    cy_die_graph.push({data: obj_data});
+                }
+            }
+
+            return [stylesheetCoins, stylesheetDies, cy_die_graph];
+        }
+        
+        """,
+        Output('cy-coins', 'stylesheet'),
+        Output('cy-dies', 'stylesheet'),
+        Output('cy-dies', 'elements', allow_duplicate=True),
+        Input('upload-new-csv', 'n_clicks'),
+        Input('scale-weighted-edges', 'value'),
+        Input('filtered-store', 'data'),
+        Input('hidden-store', 'data'),
+        Input('color-rules-store', 'data'),
+        State('graph-view-selector', 'value'),
+        State('edge-mode', 'value'),
         State('graph-store-coins', 'data'),
         State('graph-store-dies', 'data'),
         State('front-column', 'value'),
         State('back-column', 'value'),
         State('front-url-column', 'value'),
         State('back-url-column', 'value'),
-        State('cy-coins', 'selectedNodeData'),
-        State('cy-dies', 'selectedNodeData'),
-        State('hidden-store', 'data'),
         State('cy-dies', 'elements'),   
         prevent_initial_call=True
     )
-    def update_styles_and_stats(upload_new_csv_click, show_click, hide_click, unhide_click, view, color_values_list, filter_store,
-                                edge_mode, scale_weighted_edges, color_ids, graph_data_coins, graph_data_dies,
-                                front_column, back_column, front_url_column, back_url_column, selected_nodes_coins,
-                                selected_nodes_dies, hidden, dies_elements_current):
-        """
-        Update die elementslist, coin- and die-stylsheet, statistics and hidden stores.
-        This callback triggers upon any selection button, view change, changes in the dropdown's, changing edge options.
 
-        Parameters
-        ----------
-        upload_new_csv_click : int or None
-            Number of clicks on the 'upload new csv' button.
-        show_click : int or None
-            Number of clicks on the 'show only selection' button.
-        hide_click : int or None
-            Number of clicks on the 'hide selection' button.
-        unhide_click : int or None
-            Number of clicks on the "reset selection" button.
-        view : str
-            Currently selected view from the graph view selector.
-        color_values_list : list of list of str
-            Each element in the list is a list of condition strings (looking like attr=value) for a particular color.
-            Nodes with the logical conjuction of attribute values should be colored.
-        filter_store : dict
-            Mapping of attribute name to a list of selected values.
-        edge_mode : str
-            String contains currenty selected edge mode for coin-view. Is either front, back or both.
-        scale_weighted_edges : list
-            List contains 'on' if checklist is clicked, else empty.
-        color_ids : list of dict
-            IDs of the color-dropdown components (used to map to attributes).
-        graph_data_coins : dict or None
-            Stores graph, node and edge attributes from coins.
-        graph_data_dies : dict or None
-            Stores graph, node and edge attributes from dies.
-        front_column : str or None
-            Text in 'front-column' input fields.
-        back_column : str or None
-            Text in 'front-column' input fields.
-        front_url_column : str or None
-            Text in 'front-url-column' input fields.
-        back_url_column : str or None
-            Text in 'back-url-column' input fields.
-        selected_nodes_coins : list of dict or None
-            Selected nodes in the coin cytoscape instance.
-        selected_nodes_dies : list of dict or None
-            Selected nodes in the die cytoscape instance.
-        hidden : dict or None
-            Previously stored hidden coin and die information.
-        dies_elements_current : list of dict or None
-            Current elementlist from die cytoscape instance.
 
-        Returns
-        -------
-        list of dict
-            Stylesheet for the coin cytoscape instance.
-        list of dict
-            Stylesheet for the die cytoscape instance.
-        dash.html.Div
-            Children for the stats box, containing statistics.
-        list of dict
-            Elementlist from die cytoscape instance after updating.
-        dict
-            Updated stored hidden coin and die information.
-        """
-        # if no coin graph exists yet, nothing can be updated
-        if not graph_data_coins:
-            return no_update, no_update, no_update, no_update, no_update
-        if ctx.triggered_id == "upload-new-csv":
-            return no_update, no_update, no_update, no_update, {"coins": [], "dies": []}
-        # rebuild networkX graph from stored graph structure
-        coin_graph_full = nx.readwrite.json_graph.node_link_graph(graph_data_coins)
-        # prepare column names
+    @app.callback(
+        Output('stats-box', 'children'),
+        Input('hidden-store', 'data'),
+        Input('filter-values-store', 'data'),
+        State('graph-view-selector', 'value'),
+        State('graph-store-coins', 'data'),
+        State('graph-store-dies', 'data'),
+        State('front-column', 'value'),
+        State('back-column', 'value'),
+        State('front-url-column', 'value'),
+        State('back-url-column', 'value'),
+        State('edge-mode', 'value')
+    )   
+    def update_stats(hidden_store, filter_values, view, graph_data_coins, graph_data_dies, front_column, back_column, front_url_column, back_url_column, edge_mode):
+        
+        if not graph_data_coins or not graph_data_dies:
+            return no_update
+        
         front_key = normalize_key(front_column or "front die")
         back_key = normalize_key(back_column or "back die")
         front_url_key = normalize_key(front_url_column or "front img")
         back_url_key = normalize_key(back_url_column or "back img")
+        
+        coin_graph_full = nx.readwrite.json_graph.node_link_graph(graph_data_coins)
+        die_graph_full = nx.readwrite.json_graph.node_link_graph(graph_data_dies)
+
 
         # apply attribute based filter to coin graph
         hide_nodes_by_attr = set()
-        if filter_store:
-            for attr, values in filter_store.items():
+        if filter_values:
+            for attr, values in filter_values.items():
                 for node_id, node_data in coin_graph_full.nodes(data=True):
                     if attr in node_data and str(node_data[attr]) in values:
                         hide_nodes_by_attr.add(node_id)
         visible_coins = [node_id for node_id in coin_graph_full.nodes if node_id not in hide_nodes_by_attr]
         coin_graph_filtered = coin_graph_full.subgraph(visible_coins).copy()
-        
-        # get stored hidden coin ids and dies
-        hidden_store = hidden or {}
+
         hidden_store_coins = hidden_store.get("coins", []) # list of coin ids (str)
-        hidden_store_dies = hidden_store.get("dies", [])  # list of die obj like {"id":, .., "typ":, ...,}
+        hidden_store_dies = [{"id": x.split('|')[1], "typ": x.split('|')[0]} for x in hidden_store.get("dies", [])]  # list of die obj like {"id":, .., "typ":, ...,}
 
-        # Decide what coins/dies to hide
-        # Case 1: "Unhide Selection" was clicked -> reset everything that is selection-based
-        if ctx.triggered_id == "reset-selection-button":
-            all_hidden_coins_ids = set()
-            all_hidden_dies_objs = []
-        # Case 2: "Hide Selection" was clicked -> extend hidden stores with current selection
-        elif ctx.triggered_id == "hide-selection-button":
-            # add current selection of current view to hidden store
-            if view == 'coins':
-                selection_ids = [str(d["id"]) for d in (selected_nodes_coins or []) if isinstance(d, dict) and "id" in d]
-                all_hidden_coins_ids = set(hidden_store_coins + selection_ids) #make to list?
-                all_hidden_dies_objs = hidden_store_dies
-            else: 
-                selection_dies = [{"id": str(d["id"]), "typ": d.get("typ")} for d in (selected_nodes_dies or [])if isinstance(d, dict) and "id" in d]
-                all_hidden_dies_objs = remove_duplicate_dies(hidden_store_dies + selection_dies)
-                all_hidden_coins_ids = set(hidden_store_coins) #make to list?
-        # Case 3: "Show only Selection" was clicked -> extend hidden stores with everything but the current selection
-        elif ctx.triggered_id == "show-only-selection-button":
-            if view == 'coins':
-                # nodes currently visible after attribute-based filter
-                visible_coin_ids = {str(n) for n in coin_graph_filtered.nodes}
-                selection_ids = {str(d["id"]) for d in (selected_nodes_coins or []) if isinstance(d, dict) and "id" in d}
-                not_selected_coins = visible_coin_ids - selection_ids
-                # set union of store and not selected coins
-                all_hidden_coins_ids = set(hidden_store_coins) | not_selected_coins
-                all_hidden_dies_objs = hidden_store_dies
-            else:
-                # get die ids from current selection
-                visible_die_ids = {
-                    str(el.get("data", {}).get("id")) 
-                    for el in (dies_elements_current or [])
-                        if "id" in el.get("data", {})   # check if element is node
-                    }
-                selection_ids = {str(d["id"]) for d in (selected_nodes_dies or []) if isinstance(d, dict) and "id" in d}
-                not_selected_dies_ids = visible_die_ids - selection_ids
-                # convert to dies obj with id and typ
-                new_hidden_dies_obj = []
-                # build die objects for all not selected dies, that now should be hidden
-                for el in (dies_elements_current or []):
-                    if "id" in el.get("data", {}):
-                        data = el.get("data", {})
-                        node_id = str(data.get("id"))
-                        if node_id in not_selected_dies_ids:
-                            new_hidden_dies_obj.append({"id": node_id, "typ": data.get("typ")})
-                all_hidden_dies_objs = remove_duplicate_dies(hidden_store_dies + new_hidden_dies_obj)
-                all_hidden_coins_ids = set(hidden_store_coins)
-        # Case4: Any other trigger (view change, attribute filter, colors or edgemode) triggered the callback -> use only hidden store 
-        else:
-            all_hidden_coins_ids = set(hidden_store_coins)
-            all_hidden_dies_objs = hidden_store_dies
+        dies_graph, biggest_edge_weight = create_dies_graph(coin_graph_filtered, front_key, back_key, hidden_store_coins, hidden_store_dies, front_url_key, back_url_key)
         
-        # rebuild die-graph without hidden coins/dies (attribute based filtering + selection based)
-        all_hidden_dies_ids = [d["id"] for d in all_hidden_dies_objs]
-        updated_die_graph, biggest_edge_weight = create_dies_graph(coin_graph_filtered, front_key, back_key, all_hidden_coins_ids, all_hidden_dies_ids, front_url_key, back_url_key)
-
-        # build stylesheet rules for both views
-        color_rules = set_color_rules(color_values_list, color_ids)
-        hiding_rules = set_hiding_rules(filter_store, all_hidden_coins_ids, all_hidden_dies_objs)
-        # append basestylesheets
-        stylesheet_coins = base_stylesheet_coins(edge_mode) + color_rules + hiding_rules
-        if 'on' in scale_weighted_edges:
-            stylesheet_dies = base_stylesheet_dies(True, biggest_edge_weight) + color_rules + hiding_rules
-        else:
-            stylesheet_dies = base_stylesheet_dies(False) + color_rules + hiding_rules
 
         # compute stats
-        count_coins = coin_graph_filtered.number_of_nodes() - len(all_hidden_coins_ids)
-        count_dies = updated_die_graph.number_of_nodes()
+        count_coins = coin_graph_filtered.number_of_nodes() - len(hidden_store_coins)
+        count_dies = dies_graph.number_of_nodes() - len(hidden_store_dies)
+
+
+
+
         if view == 'coins':
-            components = nx.number_connected_components(coin_graph_filtered) if count_coins else 0
+            components = nx.number_connected_components(coin_graph_full) if count_coins else 0
         else:
-            components = nx.number_connected_components(updated_die_graph) if count_dies else 0
+            components = nx.number_connected_components(die_graph_full) if count_dies else 0
 
         def _stats_list(items):
             return html.Ul([html.Li(it) for it in items], style={'margin': 0, 'paddingLeft': '18px'})
@@ -398,22 +730,8 @@ def register_update_view_callbacks(app):
                 f"Connected components: {components}",
             ])
         ])
-
-        # update hidden store
-        hidden_out = no_update
-        if ctx.triggered_id in ('hide-selection-button', 'show-only-selection-button'):
-            hidden_out = {
-                "coins": sorted(all_hidden_coins_ids),
-                "dies": all_hidden_dies_objs,
-            }
-        elif ctx.triggered_id == 'reset-selection-button':
-            hidden_out = {
-            "coins": [],
-            "dies": [],
-            }
-
-        return stylesheet_coins, stylesheet_dies, stats_children, nx_to_elements(updated_die_graph, 'all'), hidden_out
-
+        return stats_children
+    
 
     """
     Clientside callback: set_layout(selected_layout, active_view, auto_layout_toggle):

@@ -247,7 +247,7 @@ def register_create_view_callbacks(app):
             nx.readwrite.json_graph.node_link_data(coins_graph),
             nx.readwrite.json_graph.node_link_data(dies_graph),
             coins_with_images_elements,
-            dies_elements,
+            no_update,
             filter_ui,
             options,
             options,
