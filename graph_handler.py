@@ -71,9 +71,9 @@ def add_edges(G, front_key, back_key):
             # add edge between nodes, if attribute from associated mode matches
             if front_u and front_u == front_v:
                 G.add_edge(u_id, v_id, attr='front', label=front_u)
-            elif back_u and back_u == back_v:
+            if back_u and back_u == back_v:
                 G.add_edge(u_id, v_id, attr='back', label=back_u)
-            elif front_u and back_u and front_u == front_v and back_u == back_v:
+            if front_u and back_u and front_u == front_v and back_u == back_v:
                 G.add_edge(u_id, v_id, attr='both', label=(front_u + '/' + back_v))
 
 

@@ -406,17 +406,6 @@ app.layout = html.Div([
         ], className="cyto-views")
     ], style={'display': 'flex', 'flexDirection': 'row', 'height': '87vh'}),
 
-    # pop up for csv > 100lines
-    dcc.ConfirmDialog(
-        id='csv-size-warning',
-        message=(
-            "Your coin list exceeds the recommended length of 100 coins.\n"
-            "This may reduce performance.\n\n"
-            "Press OK to continue with the full list.\n"
-            "Press Cancel to test with a reduced set of 100."
-        ),
-        displayed=False
-    ),
 ], className="app-shell")
 
 register_create_view_callbacks(app)

@@ -16,20 +16,15 @@ def register_create_view_callbacks(app):
     """
     @app.callback(
         Output('csv-approved', 'data'),
-        Output('pending-csv', 'data'),
-        Output('csv-size-warning', 'displayed'),
         Output('upload-signal', 'data'),
         Input('upload-data', 'contents'),
         Input('test-dive-button', 'n_clicks'),
-        Input('csv-size-warning', 'submit_n_clicks'),
-        Input('csv-size-warning', 'cancel_n_clicks'),
-        State('pending-csv', 'data'),
         State('upload-signal', 'data'),
         prevent_initial_call=True
     )
-    def gate_and_decide(contents, test_dive_clicks, ok_clicks, cancel_clicks, pending, upload_signal):
+    def gate_and_decide(contents, test_dive_clicks, upload_signal):
         """
-        This callback gatekeeps larger csv files. if it is < 100 rows accept immediately, else stash in pending-csv and show dialogue box.
+        Originally gatekeeped larger csv files. Right now, it only provides the functionality for the test-dive-button. 
 
         Parameters
         ----------
@@ -37,21 +32,11 @@ def register_create_view_callbacks(app):
             base64 encoded string containing uploaded CSV file's content
         test_dive_clicks : int or None
             Number of times the "test dive" button has been clicked.
-        ok_clicks : int or None
-            Number of times the OK button in dialogue box was clicked.
-        cancel_clicks : int or None
-            Number of times the Cancel button in dialogue box was clicked.
-        pending : str or None
-            Temporary store for base64 encoded string containing uploaded CSV file's content when file too big.
 
         Returns
         -------
         csv_approved_data : str or None
-            Approved base64 encoded string containing uploaded CSV file's content, which may be limited.
-        pending_csv_data : str or None
-            CSV data to store temporarily while awaiting user confirmation.
-        csv_size_warning_displayed : bool  
-            Decides to display or hide the dialogue box.
+            Approved base64 encoded string containing uploaded CSV file's content
         """
 
         # check which input triggered
@@ -65,67 +50,13 @@ def register_create_view_callbacks(app):
             encoded = base64.b64encode(raw).decode('ascii')
             contents = f"data:text/csv;base64,{encoded}"
 
-        # csv was uploaded or test csv selected -> decode contents
-        if trig in ('upload-data', 'test-dive-button') and contents:
-            content_type, content_string = contents.split(',', 1)
-            decoded = base64.b64decode(content_string)
-            text = decoded.decode('latin-1', errors='ignore')
-
-            #count rows
-            f = io.StringIO(text)
-            reader = csv.reader(f)
-            header = next(reader, None)
-            n_rows = sum(1 for _ in reader)
-
-            # if uploaded csv too big, stash csv and show dialogue box
-            if n_rows <= 100:
-                return contents, None, False, upload_signal + 1
-            else:
-                return None, contents, True, upload_signal
-
-        # user clicked OK in dialogue box -> use full csv
-        if trig == 'csv-size-warning' and ok_clicks:
-            if pending:
-                return pending, None, False, upload_signal + 1
-            return no_update, None, False, upload_signal
-
-        # user clicked Cancel in dialogue box -> use first 100 lines
-        if trig == 'csv-size-warning' and (cancel_clicks is not None):
-            if not pending:
-                return no_update, None, False, upload_signal
-            # decode pending csv
-            content_type, content_string = pending.split(',', 1)
-            decoded = base64.b64decode(content_string)
-            text = decoded.decode('latin-1', errors='ignore')
-            # only keep first 100 lines
-            fin = io.StringIO(text)
-            reader = csv.reader(fin)
-            header = next(reader, [])
-            rows = []
-            for i, row in enumerate(reader):
-                if i >= 100:
-                    break
-                rows.append(row)
-            # re-encode the reduced csv 
-            fout = io.StringIO()
-            w = csv.writer(fout, lineterminator='\n')
-            if header:
-                w.writerow(header)
-            w.writerows(rows)
-            reduced_text = fout.getvalue().encode('latin-1', errors='ignore')
-            reduced_b64 = base64.b64encode(reduced_text).decode('ascii')
-            reduced_contents = f"data:text/csv;base64,{reduced_b64}"
-
-            return reduced_contents, None, False, upload_signal + 1
-
-        return no_update, no_update, False, upload_signal
-
+        return contents, upload_signal + 1
+          
         
     @app.callback(
         Output('graph-store-coins', 'data'),
         Output('graph-store-dies', 'data'),
         Output('cy-coins', 'elements'),
-        Output('cy-dies', 'elements'),
         Output('filter-dropdowns', 'children'),
         Output({'type': 'color-dropdown', 'index': 'red'}, 'options'),
         Output({'type': 'color-dropdown', 'index': 'blue'}, 'options'),
@@ -155,6 +86,7 @@ def register_create_view_callbacks(app):
             Text in 'front-column' input fields.
         back_column : str or None
             Text in 'front-column' input fields.
+            
         front_url_column : str or None
             Text in 'front-url-column' input fields.
         back_url_column : str or None
@@ -170,8 +102,6 @@ def register_create_view_callbacks(app):
             Stores graph, node and edge attributes from dies.
         list of dict  
             Element list of dash cytoscape instance cy-coins.
-        list of dict 
-            Element list of dash cytoscape instance cy-dies.
         list of dash.html.Div
             Contains one div per coin attribute, each with label and dropdown(all possible values).
         list of dict 
@@ -189,7 +119,7 @@ def register_create_view_callbacks(app):
         """
 
         if not contents:
-            return (no_update, no_update, no_update, no_update, [], [], [], [], None, None, None, [])
+            return (no_update, no_update, no_update, [], [], [], [], None, None, None, [])
         
         content_type, content_string = contents.split(',')
         decoded = base64.b64decode(content_string)
@@ -239,7 +169,6 @@ def register_create_view_callbacks(app):
 
         # cytoscape elements for graphs
         coins_base_elements = nx_to_elements(coins_graph, edge_mode)             # base (no images)
-        dies_elements = nx_to_elements(dies_graph, 'all')
 
         coins_with_images_elements = enrich_images(coins_graph, coins_base_elements, front_url_key, back_url_key)
 
@@ -247,7 +176,6 @@ def register_create_view_callbacks(app):
             nx.readwrite.json_graph.node_link_data(coins_graph),
             nx.readwrite.json_graph.node_link_data(dies_graph),
             coins_with_images_elements,
-            no_update,
             filter_ui,
             options,
             options,

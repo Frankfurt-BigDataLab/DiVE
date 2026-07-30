@@ -26,20 +26,22 @@ def register_ui_elements_callbacks(app):
         Requested layout from layout-selector ui component.
     active_view : str
         Currently selected view from the graph view selector.
-    choices : dict
+    choices : JS object
         Mapping of view name to layout.
 
     Returns
     -------
-    dict
+    JS object
         Updated Mapping of view name to layout.
     """
     app.clientside_callback(
         """
         function(selected, active_view, choices) {
             if (choices[active_view] == selected) {
+                // Selected layout did not change
                 return dash_clientside.no_update;
             }
+            // Update layout-choices
             choices = choices || new Object({});
             choices[active_view] = selected;
             return choices
@@ -60,7 +62,7 @@ def register_ui_elements_callbacks(app):
     ----------
     active_view : str
         Currently selected view from the graph view selector.
-    choices : dict
+    choices : JS object
         Mapping of view name to layout.
 
     Returns
@@ -101,11 +103,12 @@ def register_ui_elements_callbacks(app):
     app.clientside_callback(
         """
         function(n_clicks, color_input, color_list) {
-            console.info(color_list);
             color_list = color_list || [];
             if (!color_input || color_list.indexOf(color_input) != -1) {
+                // No input or value already added
                 return color_list;
             } else {
+                // Add the new color to the color_list
                 return (color_list.concat(color_input));
             }
         }
@@ -126,18 +129,18 @@ def register_ui_elements_callbacks(app):
     ----------
     colors : list of str or None
         List of custom colors stored in custom-colors-store.
-    coins_data : dict or None
+    coins_data : JS object or None
         Stores graph, node and edge attributes from coins.
-    dies_data : dict or None
+    dies_data : JS object or None
         Stores graph, node and edge attributes from dies.
     view : str
         Currently selected view from the graph view selector.
-    options : list of dict
+    options : list of JS objects
         List of label-value pairs with the options for the drop-down menus
 
     Returns
     -------
-    list of dash.html.Div
+    list of JS objects
         A list of containers, each holding a label and a dropdown for a custom color.
     """
     app.clientside_callback(
@@ -170,9 +173,9 @@ def register_ui_elements_callbacks(app):
 
     Parameters
     ----------
-    coin_data : dict or None
+    coin_data : JS object or None
         Node data for the tapped coin node from coin cytoscape instance.
-    die_data : dict or None
+    die_data : JS object or None
         Node data for the tapped die node from die cytoscape instance.
     close_clicks : int or None
         Number of clicks on the lightbox close button.
@@ -181,22 +184,26 @@ def register_ui_elements_callbacks(app):
 
     Returns
     -------
-    dict
-        Style dictionary for the lightbox container.
-    list of dash components
+    JS object
+        Style object for the lightbox container.
+    JS objects
         html.img's components to render inside lightbox body
     """
     app.clientside_callback(
         """
         function(coin_data, die_data, close_clicks, edge_mode) {
+            
             const trigger = dash_clientside.callback_context.triggered_id;
 
             if (trigger == 'lightbox-close') {
                 return [new Object({'display': 'none'}), []];
             }
 
-            console.info('test');
-            var url = undefined;
+            // Only reached when the lightbox should be opened
+
+            var url = undefined;    // Only relevant when a single image should be displayed
+
+            // Define the base stylesheet for the lightbox
             var base_style = new Object({
                 'position': 'fixed', 
                 'inset': 0,
@@ -208,9 +215,11 @@ def register_ui_elements_callbacks(app):
                 'display': 'none'
             });
 
+            // Choose the correct data according to the edge-mode
             const data = (trigger == 'cy-coins') ? coin_data : die_data;
 
             if (!data) {
+                // tapNodeData is empty
                 return [new Object({'display': 'none'}), []];
             }
 
@@ -226,7 +235,7 @@ def register_ui_elements_callbacks(app):
                 const url_back = data['bg_back'];
 
                 if (url_front && url_back) {
-                    // Generate structure for the frontend
+                    // Generate structure with both images for the frontend
                     const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url_front, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}, {'props': {'key': String(crypto.randomUUID()), 'src': url_back, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
                     base_style['display'] = 'flex';
                     return [base_style, children]
@@ -247,7 +256,7 @@ def register_ui_elements_callbacks(app):
                 return [{'display' : 'none'}, []];
             }
 
-            // Generate structure for the frontend
+            // Generate structure with one image for the frontend
             const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
             base_style['display'] = 'flex';
             return [base_style, children];
@@ -270,9 +279,9 @@ def register_ui_elements_callbacks(app):
 
     Parameters
     ----------
-    data_coin : dict or None
+    data_coin : JS object or None
         Node data for hovered over node in coin view.
-    data_die : dict or None
+    data_die : JS object or None
         Node data for hovered over node in die view.
 
     Returns
@@ -337,7 +346,7 @@ def register_ui_elements_callbacks(app):
 
     Parameters
     ----------
-    hidden_store : dict or None
+    hidden_store : JS object or None
         Stored hidden coin and die information.
 
     Returns
@@ -349,13 +358,16 @@ def register_ui_elements_callbacks(app):
         """
         function(hidden_store) {
             if (!hidden_store) {
+                // Hidden store not initialized
                 return true;
             }
 
             if (hidden_store['coins'].length || hidden_store['dies'].length) {
+                // At least one node is hidden, enable the button
                 return false;
             }
 
+            // No element is hidden, disable the button
             return true;
 
         }
@@ -378,15 +390,16 @@ def register_ui_elements_callbacks(app):
 
     Returns
     -------
-    dict or dash.no_update
-        A generateImage configuration dict for coin cytoscape instance if the coin view is active.
-    dict or dash.no_update
-        A generateImage configuration dict for die cytoscape instance if the die view is active.
+    JS object or dash_clientside.no_update
+        A generateImage configuration object for coin cytoscape instance if the coin view is active.
+    JS object or dash_clientside.no_update
+        A generateImage configuration object for die cytoscape instance if the die view is active.
     """
     app.clientside_callback(
         """
         function(n_clicks, view) {
             
+            // Options for the export
             const obj_options = new Object({          
                 'full': false,
                 'scale': 4,
@@ -394,6 +407,7 @@ def register_ui_elements_callbacks(app):
             });
             
             if (view == 'dies') {
+                // Export the die view
                 return [dash_clientside.no_update, new Object({
                     'type': 'png',
                     'action': 'download',
@@ -401,6 +415,7 @@ def register_ui_elements_callbacks(app):
                     'options': obj_options
                 })];
             } else {
+                // Export the coin view
                 return [new Object({
                     'type': 'png',
                     'action': 'download',
@@ -466,8 +481,8 @@ def register_ui_elements_callbacks(app):
 
     Returns
     -------
-    dict or dash.no_update
-        CSS Style dict for start-app-overlay.
+    JS object or dash.no_update
+        CSS Style object for start-app-overlay.
     """
     app.clientside_callback(
         """
@@ -475,6 +490,7 @@ def register_ui_elements_callbacks(app):
             const trigger = dash_clientside.callback_context.triggered_id;
 
             if (trigger == 'upload-new-csv') {
+                // User wants to upload new data
                 return new Object({
                     'position': 'fixed',
                     'inset': 0,
@@ -486,6 +502,7 @@ def register_ui_elements_callbacks(app):
                     'padding': '24px'                   
                 });
             } else if (upload_data != undefined || trigger == 'start-app-overlay-close-btn' || trigger == 'test-dive-button') {
+                // Button close or button test was clicked or data was uploaded
                 return new Object({'display': 'none'});
             } else {
                 return dash_clientside.no_update;
@@ -515,8 +532,8 @@ def register_ui_elements_callbacks(app):
 
     Returns
     -------
-    dict or dash.no_update
-        CSS Style dict for about-overlay.
+    JS object or dash.no_update
+        CSS Style object for about-overlay.
     """
     app.clientside_callback(
         """
@@ -524,6 +541,7 @@ def register_ui_elements_callbacks(app):
             const trigger = dash_clientside.callback_context.triggered_id;
 
             if (trigger == 'about-btn') {
+                // Open about overlay
                 return new Object({
                     'position': 'fixed',
                     'inset': 0,
@@ -535,6 +553,7 @@ def register_ui_elements_callbacks(app):
                     'padding': '24px'
                 });
             } else {
+                // Close about overlay
                 return new Object({"display": "none"});
             }
         }
@@ -558,12 +577,13 @@ def register_ui_elements_callbacks(app):
 
     Returns
     -------
-    Component
+    JS object
         Dash Upload component rendered inside the upload container.
     """
     app.clientside_callback(
         """
         function(upload_signal) {
+            // Generate the dash upload component
             return {'props': {'children': [{'props': {'children': {'props': {'children': 'Choose CSV', 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, 'id': 'upload-data', 'multiple': false}, 'type': 'Upload', 'namespace': 'dash_core_components'}, {'props': {'children': 'Test DiVE', 'id': 'test-dive-button', 'n_clicks': 0, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}], 'style': {'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}}, 'type': 'Div', 'namespace': 'dash_html_components'};
         }
         """,
