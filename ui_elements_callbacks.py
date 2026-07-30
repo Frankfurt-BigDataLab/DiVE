@@ -73,10 +73,23 @@ def register_ui_elements_callbacks(app):
     app.clientside_callback(
         """
         function(active_view, choices) {
-            return (choices || new Object({}))[active_view] || 'dagre'
+
+            const options_coin = [
+                {'label': 'dagre', 'value': 'dagre'},
+                {'label': 'klay', 'value': 'klay'},
+            ];
+
+            const options_die = [
+                {'label': 'dagre', 'value': 'dagre'},
+                {'label': 'klay', 'value': 'klay'},
+                {'label': 'breadthfirst', 'value': 'breadthfirst'},
+            ];
+        
+            return [(choices || new Object({}))[active_view] || 'dagre', active_view == 'coins' ? options_coin : options_die];
         }
         """,
         Output('layout-selector', 'value'),
+        Output('layout-selector', 'options'),
         Input('graph-view-selector', 'value'),
         State('layout-choices', 'data'),
     )

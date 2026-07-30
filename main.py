@@ -31,7 +31,7 @@ app.layout = html.Div([
     dcc.Store(id='filtered-store', data=[]),
     dcc.Store(id='custom-colors-store', data=[]),
     dcc.Store(id='color-rules-store', data=[]),
-    dcc.Store(id='layout-choices', data={'coins': 'dagre', 'dies': 'dagre'}),
+    dcc.Store(id='layout-choices', data={'coins': 'dagre', 'dies': 'breadthfirst'}),
     dcc.Store(id='pending-csv', data=None),
     dcc.Store(id='csv-approved', data=None),
     dcc.Store(id="hidden-store", data={"coins": [], "dies": []}), # stores list of coin ids(str), list of dies(obj with id and typ)
@@ -231,13 +231,8 @@ app.layout = html.Div([
             dcc.Dropdown(
                 id='layout-selector',
                 options=[
-                    {'label': 'cose', 'value': 'cose'},
-                    {'label': 'cose-bilkent', 'value': 'cose-bilkent'},
                     {'label': 'dagre', 'value': 'dagre'},
                     {'label': 'klay', 'value': 'klay'},
-                    {'label': 'grid', 'value': 'grid'},
-                    {'label': 'circle', 'value': 'circle'},
-                    {'label': 'concentric', 'value': 'concentric'},
                 ],
                 value='dagre',
                 clearable=False,
