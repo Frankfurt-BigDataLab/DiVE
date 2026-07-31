@@ -499,7 +499,7 @@ def register_ui_elements_callbacks(app):
     """
     app.clientside_callback(
         """
-        function(upload_data, upload_new_csv_clicks, test_dive_clicks, start_app_overlay_close_btn) {
+        function(load_data_btn, upload_new_csv_clicks, test_dive_clicks, start_app_overlay_close_btn) {
             const trigger = dash_clientside.callback_context.triggered_id;
 
             if (trigger == 'upload-new-csv') {
@@ -514,7 +514,9 @@ def register_ui_elements_callbacks(app):
                     'alignItems': 'center',
                     'padding': '24px'                   
                 });
-            } else if (upload_data != undefined || trigger == 'start-app-overlay-close-btn' || trigger == 'test-dive-button') {
+            } else if (trigger == 'load-data-button' && (load_data_btn || 0) 
+                        || trigger == 'start-app-overlay-close-btn' && (start_app_overlay_close_btn || 0) 
+                        || trigger == 'test-dive-button'&& (test_dive_clicks || 0)) {
                 // Button close or button test was clicked or data was uploaded
                 return new Object({'display': 'none'});
             } else {
@@ -524,7 +526,7 @@ def register_ui_elements_callbacks(app):
 
         """,
         Output('start-app-overlay', 'style'),
-        Input('upload-data', 'contents'),
+        Input('load-data-button', 'n_clicks'),
         Input('upload-new-csv', 'n_clicks'),
         Input('test-dive-button', 'n_clicks'),
         Input('start-app-overlay-close-btn', 'n_clicks'),
@@ -597,7 +599,7 @@ def register_ui_elements_callbacks(app):
         """
         function(upload_signal) {
             // Generate the dash upload component
-            return {'props': {'children': [{'props': {'children': {'props': {'children': 'Choose CSV', 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, 'id': 'upload-data', 'multiple': false}, 'type': 'Upload', 'namespace': 'dash_core_components'}, {'props': {'children': 'Test DiVE', 'id': 'test-dive-button', 'n_clicks': 0, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}], 'style': {'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}}, 'type': 'Div', 'namespace': 'dash_html_components'};
+            return {'props': {'children': [{'props': {'children': {'props': {'children': 'Choose CSV', 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, 'id': 'upload-data', 'multiple': false}, 'type': 'Upload', 'namespace': 'dash_core_components'}, {'props': {'children': 'Load...', 'id': 'load-data-button', 'n_clicks': 0, 'disabled': true, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, {'props': {'children': 'Test DiVE', 'id': 'test-dive-button', 'n_clicks': 0, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}], 'style': {'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}}, 'type': 'Div', 'namespace': 'dash_html_components'};
         }
         """,
         Output("upload-container", "children"),

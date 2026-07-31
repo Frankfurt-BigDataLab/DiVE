@@ -37,8 +37,6 @@ app.layout = html.Div([
     dcc.Store(id="hidden-store", data={"coins": [], "dies": []}), # stores list of coin ids(str), list of dies(obj with id and typ)
     dcc.Store(id="upload-signal", data=0),
     dcc.Store(id="color-options", data=[]),
-    dcc.Upload(id="upload-data", style={"display": "none"}),
-
     
     # starting overlay
     html.Div(
@@ -66,11 +64,11 @@ app.layout = html.Div([
                             [
                                 "DiVE accepts a labeled list of coins as a .csv file.",
                                 html.Br(),
-                                "Each row represents one coin with die assignments and optional image URLs",
+                                "Each row represents one coin with die assignments and optional image URLs.",
                                 html.Br(),
-                                "Rename or enter the relevant column names below.",
+                                "Select the .csv file first, then assign the column names below and click 'Load'.",
                                 html.Br(),
-                                "Then select the .csv file.",
+                                "Loading larger files (> 100 coins) may take some time.",
                             ]
                         ),
 
@@ -78,41 +76,33 @@ app.layout = html.Div([
                         html.Div([
                             html.Div([
                                 html.Label("front die column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='front-column',
-                                    type='text',
                                     placeholder='Rename related column name to "front die" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
                             html.Div([
                                 html.Label("back die column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='back-column',
-                                    type='text',
                                     placeholder='Rename related column name to "back die" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
                             html.Div([
                                 html.Label("front image column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='front-url-column',
-                                    type='text',
                                     placeholder='Rename related column name to "front img" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
                             html.Div([
                                 html.Label("back image column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='back-url-column',
-                                    type='text',
                                     placeholder='Rename related column name to "back img" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
@@ -130,6 +120,7 @@ app.layout = html.Div([
                                 children=html.Button("Choose CSV", style={'margin': '10px'}),
                                 multiple=False,
                             ),
+                            html.Button("Load...", id="load-data-button", n_clicks=0, disabled= True, style={'margin': '10px'}),
                             html.Button("Test DiVE", id="test-dive-button", n_clicks=0, style={'margin': '10px'}),
                         ],
                         style={'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}

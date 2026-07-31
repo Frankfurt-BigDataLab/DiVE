@@ -17,14 +17,24 @@ def register_create_view_callbacks(app):
     @app.callback(
         Output('csv-approved', 'data'),
         Output('upload-signal', 'data'),
+        Output('front-column', 'options'),
+        Output('back-column', 'options'),
+        Output('front-url-column', 'options'),
+        Output('back-url-column', 'options'),
+        Output('front-column', 'value'),
+        Output('back-column', 'value'),
+        Output('front-url-column', 'value'),
+        Output('back-url-column', 'value'),
+        Output('load-data-button', 'disabled'),
         Input('upload-data', 'contents'),
         Input('test-dive-button', 'n_clicks'),
+        Input('load-data-button', 'n_clicks'),
         State('upload-signal', 'data'),
         prevent_initial_call=True
     )
-    def gate_and_decide(contents, test_dive_clicks, upload_signal):
+    def match_columns(contents, test_dive_clicks, load_data_clicks, upload_signal):
         """
-        Originally gatekeeped larger csv files. Right now, it only provides the functionality for the test-dive-button. 
+        Handles the column matching during the upload process or starts DiVE with the test data
 
         Parameters
         ----------
@@ -32,11 +42,29 @@ def register_create_view_callbacks(app):
             base64 encoded string containing uploaded CSV file's content
         test_dive_clicks : int or None
             Number of times the "test dive" button has been clicked.
+        test_dive_clicks : int or None
+            Number of times the "Load..." button has been clicked.
 
         Returns
         -------
-        csv_approved_data : str or None
+        str or None
             Approved base64 encoded string containing uploaded CSV file's content
+        list or None
+            Options list for the front column drop-down
+        list or None
+            Options list for the back column drop-down
+        list or None
+            Options list for the front URL column drop-down
+        list or None
+            Options list for the back URL column drop-down
+        str or None
+            Initial value for the front column drop-down
+        str or None
+            Initial value for the back column drop-down
+        str or None
+            Initial value for the front URL column drop-down
+        str or None
+            Initial value for the back URL column drop-down
         """
 
         # check which input triggered
@@ -49,8 +77,39 @@ def register_create_view_callbacks(app):
                 raw = f.read()
             encoded = base64.b64encode(raw).decode('ascii')
             contents = f"data:text/csv;base64,{encoded}"
+            return contents, upload_signal + 1, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update
 
-        return contents, upload_signal + 1
+        if trig == 'upload-data' and contents:
+            content_type, content_string = contents.split(',')
+            decoded = base64.b64decode(content_string)
+            csvfile = io.StringIO(decoded.decode('latin-1'))
+            reader = csv.DictReader(csvfile)
+            fieldnames = reader.fieldnames or []
+
+            # Prepare the variables for the fieldnames
+            val_front, val_back, val_front_url, val_back_url = ("",)*4
+
+            # The following procedure prefers the last matching values
+            # Therefore, reversed is used to prefer the first matching fieldnames
+            for fieldname in reversed(fieldnames):
+                lower = fieldname.lower()
+                if 'img' in lower or 'image' in lower:
+                    if ('front' in lower or 'obv' in lower):
+                        val_front_url = fieldname
+                    if ('back' in lower or 'rev' in lower):
+                        val_back_url = fieldname
+                if 'img' not in lower and 'image' not in lower:
+                    if ('front' in lower or 'obv' in lower):
+                        val_front = fieldname
+                    if ('back' in lower or 'rev' in lower):
+                        val_back = fieldname
+
+            return '', no_update, fieldnames, fieldnames, fieldnames, fieldnames, val_front, val_back, val_front_url, val_back_url, False
+
+        if trig == 'load-data-button':
+            return contents, upload_signal + 1, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, True
+
+        return no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update      
           
         
     @app.callback(
@@ -86,7 +145,6 @@ def register_create_view_callbacks(app):
             Text in 'front-column' input fields.
         back_column : str or None
             Text in 'front-column' input fields.
-            
         front_url_column : str or None
             Text in 'front-url-column' input fields.
         back_url_column : str or None
