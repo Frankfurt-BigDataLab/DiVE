@@ -509,7 +509,7 @@ def register_update_view_callbacks(app):
     """
     app.clientside_callback(
         """
-        function(scale_weighted_edges, filtered_store, hidden, color_rules, view, edge_mode, graph_data_coins, graph_data_dies, front_column, back_column, front_url_column, back_url_column) {
+        function(scale_weighted_edges, filtered_store, hidden, color_rules, edge_mode, view, graph_data_coins, graph_data_dies, front_column, back_column, front_url_column, back_url_column) {
 
             const trigger = dash_clientside.callback_context.triggered_id;
 
@@ -777,8 +777,8 @@ def register_update_view_callbacks(app):
         Input('filtered-store', 'data'),
         Input('hidden-store', 'data'),
         Input('color-rules-store', 'data'),
+        Input('edge-mode', 'value'),
         State('graph-view-selector', 'value'),
-        State('edge-mode', 'value'),
         State('graph-store-coins', 'data'),
         State('graph-store-dies', 'data'),
         State('front-column', 'value'),
