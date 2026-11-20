@@ -287,7 +287,7 @@ def register_ui_elements_callbacks(app):
 
 
     """
-    Clientside callback: def display_node_data(data_coin, data_die):
+    Clientside callback: display_node_data(data_coin, data_die):
     Update node-info-box when hovering over nodes.
 
     Parameters

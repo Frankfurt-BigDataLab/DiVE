@@ -655,7 +655,7 @@ def register_update_view_callbacks(app):
                         "background-color": "#999"
                     }
                 },
-                ]
+                ];
 
 
             // Color rules can be added directly
@@ -747,9 +747,9 @@ def register_update_view_callbacks(app):
             }
 
             // Add edges to the new die graph
-            for (const link of graph_data_dies['links']) {
+            for (const edge of die_graph_edges) {
                 // Create a deep copy of the edge's attributes
-                var obj_data = structuredClone(link);
+                var obj_data = structuredClone(edge);
 
                 const source = obj_data['source'];
                 const target = obj_data['target'];
