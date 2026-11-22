@@ -2,7 +2,7 @@
 This module handles all callbacks that are relevant the UI elements, except the cytoscape instances.
 """
 
-from dash import Input, Output, State
+from dash import Input, Output, State, ClientsideFunction
 
 
 def register_ui_elements_callbacks(app):
@@ -35,18 +35,10 @@ def register_ui_elements_callbacks(app):
         Updated Mapping of view name to layout.
     """
     app.clientside_callback(
-        """
-        function(selected, active_view, choices) {
-            if (choices[active_view] == selected) {
-                // Selected layout did not change
-                return dash_clientside.no_update;
-            }
-            // Update layout-choices
-            choices = choices || new Object({});
-            choices[active_view] = selected;
-            return choices
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='remember_layout_choice'
+        ),
         Output('layout-choices', 'data'),
         Input('layout-selector', 'value'),
         State('graph-view-selector', 'value'),
@@ -71,23 +63,10 @@ def register_ui_elements_callbacks(app):
         Current layout from layout-selector ui component.
     """
     app.clientside_callback(
-        """
-        function(active_view, choices) {
-
-            const options_coin = [
-                {'label': 'dagre', 'value': 'dagre'},
-                {'label': 'klay', 'value': 'klay'},
-            ];
-
-            const options_die = [
-                {'label': 'dagre', 'value': 'dagre'},
-                {'label': 'klay', 'value': 'klay'},
-                {'label': 'breadthfirst', 'value': 'breadthfirst'},
-            ];
-        
-            return [(choices || new Object({}))[active_view] || 'dagre', active_view == 'coins' ? options_coin : options_die];
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='sync_dropdown_to_view'
+        ),
         Output('layout-selector', 'value'),
         Output('layout-selector', 'options'),
         Input('graph-view-selector', 'value'),
@@ -114,18 +93,10 @@ def register_ui_elements_callbacks(app):
         Updated list of custom colors.
     """
     app.clientside_callback(
-        """
-        function(n_clicks, color_input, color_list) {
-            color_list = color_list || [];
-            if (!color_input || color_list.indexOf(color_input) != -1) {
-                // No input or value already added
-                return color_list;
-            } else {
-                // Add the new color to the color_list
-                return (color_list.concat(color_input));
-            }
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='add_custom_color'
+        ),
         Output('custom-colors-store', 'data'),
         Input('add-color-button', 'n_clicks'),
         State('new-color-input', 'value'),
@@ -157,20 +128,10 @@ def register_ui_elements_callbacks(app):
         A list of containers, each holding a label and a dropdown for a custom color.
     """
     app.clientside_callback(
-        """
-        function(colors, coins_data, dies_data, view, options) {
-            // Abort the execution when no custom colors are set or the die view is active
-            if (!colors || view != 'coins') {
-                return [];
-            }
-            var dropdownList = [];  // Used to collect the containers for the drop-down menus
-            for (const color of colors) {
-                // Generate a container with label and drop-down for the current color
-                dropdownList.push({'type': 'Div', 'namespace': 'dash_html_components', 'style' : {'marginBottom': '10px'},  'props': {'children': [{'props': {'children': color + ':'}, 'type': 'Label', 'namespace': 'dash_html_components'}, {'props': {'options': options, 'multi': true, 'searchable': true, 'id': {'type': 'color-dropdown', 'index': color}}, 'type': 'Dropdown', 'namespace': 'dash_core_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'})
-            }
-            return dropdownList;
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='render_custom_color_dropdowns'
+        ),
         Output('custom-color-dropdowns', 'children'),
         Input('custom-colors-store', 'data'),
         Input('graph-store-coins', 'data'),
@@ -203,79 +164,10 @@ def register_ui_elements_callbacks(app):
         html.img's components to render inside lightbox body
     """
     app.clientside_callback(
-        """
-        function(coin_data, die_data, close_clicks, edge_mode) {
-            
-            const trigger = dash_clientside.callback_context.triggered_id;
-
-            if (trigger == 'lightbox-close') {
-                return [new Object({'display': 'none'}), []];
-            }
-
-            // Only reached when the lightbox should be opened
-
-            var url = undefined;    // Only relevant when a single image should be displayed
-
-            // Define the base stylesheet for the lightbox
-            var base_style = new Object({
-                'position': 'fixed', 
-                'inset': 0,
-                'background': 'rgba(0,0,0,0.6)',
-                'zIndex': 9999, 
-                'justifyContent': 'center', 
-                'alignItems': 'center',
-                'padding': '24px', 
-                'display': 'none'
-            });
-
-            // Choose the correct data according to the edge-mode
-            const data = (trigger == 'cy-coins') ? coin_data : die_data;
-
-            if (!data) {
-                // tapNodeData is empty
-                return [new Object({'display': 'none'}), []];
-            }
-
-            if (data['bg_die'] != undefined) {
-                // Die node
-                url = data['bg_die'];
-            } else if (edge_mode == 'front' || edge_mode == 'back') {
-                // Coin node, edge mode not both
-                url = data['bg_' + edge_mode];
-            } else {
-                // Coin node, edge mode both
-                const url_front = data['bg_front'];
-                const url_back = data['bg_back'];
-
-                if (url_front && url_back) {
-                    // Generate structure with both images for the frontend
-                    const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url_front, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}, {'props': {'key': String(crypto.randomUUID()), 'src': url_back, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
-                    base_style['display'] = 'flex';
-                    return [base_style, children]
-                } else if (url_front) {
-                    // Fallback: Only front available
-                    url = url_front;
-                } else if (url_back) {
-                    // Fallback: Only back available
-                    url = url_back;
-                } else {
-                    // Last option: No image available. Keep lightbox hidden
-                    return [{'display' : 'none'}, []];
-                }
-            }
-
-            if (!url) {
-                // Final checkpoint: Keep lightbox hidden, if no image available
-                return [{'display' : 'none'}, []];
-            }
-
-            // Generate structure with one image for the frontend
-            const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
-            base_style['display'] = 'flex';
-            return [base_style, children];
-
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='lightbox'
+        ),
         Output('lightbox', 'style'),
         Output('lightbox-body', 'children'),
         Input('cy-coins', 'tapNodeData'),
@@ -303,50 +195,10 @@ def register_ui_elements_callbacks(app):
         A component showing the node label and a list of attributes or user instructions.
     """
     app.clientside_callback(
-        """
-        function(data_coin, data_die) {
-        
-            const trigger = dash_clientside.callback_context.triggered_id;
-            // Prepare variable for coin / die data
-            var data = undefined;
-            
-            // Depending on the context, load the mouseOverNodeData
-            if (trigger == 'cy-dies') {
-                data = data_die;
-            } else if (trigger == 'cy-coins') {
-                data = data_coin;
-            } else {
-                data = data_die || data_coin;
-            }
-
-            if (!data) {
-                // Fallback: No data available
-                return 'Hover over a node to see details';
-            }
-
-            const label = data['label'];
-            
-            // Set of attributes that are not included in the info box
-            const skip_keys = new Set(['id', 'label', 'bg_front', 'bg_back', 'bg_split', 'timeStamp', 'bg_die', 'coin_ids_string']);
-
-            // Prepare array with node info lines
-            var items = [];
-
-            for (const key of Object.keys(data)) {
-                // Should the attribute (key) be included in node info box?
-                if (!skip_keys.has(key)) {
-                    // If attribute value is an array, use the stringified version instead
-                    const value = Array.isArray(data[key]) ? data[key].toString() : data[key];
-                    // Add the html struct with the key/value pair to the items array
-                    items.push({'props': {'children': [{'props': {'children': key + ': '}, 'type': 'Strong', 'namespace': 'dash_html_components'}, value]}, 'type': 'Li', 'namespace': 'dash_html_components'});
-                }
-            }
-            
-            // Return the label and the items array in its own div
-            return {'props': {'children': [{'props': {'children': label}, 'type': 'H4', 'namespace': 'dash_html_components'}, {'props': {'children': items, 'style': {'margin': 0, 'paddingLeft': '18px'}}, 'type': 'Ul', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'};
-        }
-        
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='display_node_data'
+        ),
         Output('node-info-box', 'children'),
         Input('cy-coins', 'mouseoverNodeData'),
         Input('cy-dies', 'mouseoverNodeData')
@@ -368,23 +220,10 @@ def register_ui_elements_callbacks(app):
         True if reset-selection button should be disabled, else False.
     """
     app.clientside_callback(
-        """
-        function(hidden_store) {
-            if (!hidden_store) {
-                // Hidden store not initialized
-                return true;
-            }
-
-            if (hidden_store['coins'].length || hidden_store['dies'].length) {
-                // At least one node is hidden, enable the button
-                return false;
-            }
-
-            // No element is hidden, disable the button
-            return true;
-
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='toggle_reset_selection_button'
+        ),
         Output("reset-selection-button", "disabled"),
         Input("hidden-store", "data"),
     )
@@ -409,36 +248,10 @@ def register_ui_elements_callbacks(app):
         A generateImage configuration object for die cytoscape instance if the die view is active.
     """
     app.clientside_callback(
-        """
-        function(n_clicks, view) {
-            
-            // Options for the export
-            const obj_options = new Object({          
-                'full': false,
-                'scale': 4,
-                'bg': 'white'
-            });
-            
-            if (view == 'dies') {
-                // Export the die view
-                return [dash_clientside.no_update, new Object({
-                    'type': 'png',
-                    'action': 'download',
-                    'filename': 'diesgraph_view',
-                    'options': obj_options
-                })];
-            } else {
-                // Export the coin view
-                return [new Object({
-                    'type': 'png',
-                    'action': 'download',
-                    'filename': 'coingraph_view',
-                    'options': obj_options
-                }), dash_clientside.no_update];
-            }
-        }
-
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='export_png'
+        ),
         Output('cy-coins', 'generateImage'),
         Output('cy-dies', 'generateImage'),
         Input('export-png-button', 'n_clicks'),
@@ -464,12 +277,10 @@ def register_ui_elements_callbacks(app):
         True if auto-layout is enabled for die-view, else False
     """
     app.clientside_callback(
-        """
-        function(toggle_value) {
-            const enable_auto_layout = (toggle_value || []).indexOf('on') != -1;
-            return [enable_auto_layout, enable_auto_layout];
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='set_auto_layout'
+        ),
         Output('cy-coins', 'autoRefreshLayout'),
         Output('cy-dies', 'autoRefreshLayout'),
         Input('auto-layout-toggle', 'value'),
@@ -498,33 +309,10 @@ def register_ui_elements_callbacks(app):
         CSS Style object for start-app-overlay.
     """
     app.clientside_callback(
-        """
-        function(load_data_btn, upload_new_csv_clicks, test_dive_clicks, start_app_overlay_close_btn) {
-            const trigger = dash_clientside.callback_context.triggered_id;
-
-            if (trigger == 'upload-new-csv') {
-                // User wants to upload new data
-                return new Object({
-                    'position': 'fixed',
-                    'inset': 0,
-                    'backgroundColor': 'rgba(0,0,0,0.6)',
-                    'zIndex': 10000,
-                    'display': 'flex',
-                    'justifyContent': 'center',
-                    'alignItems': 'center',
-                    'padding': '24px'                   
-                });
-            } else if (trigger == 'load-data-button' && (load_data_btn || 0) 
-                        || trigger == 'start-app-overlay-close-btn' && (start_app_overlay_close_btn || 0) 
-                        || trigger == 'test-dive-button'&& (test_dive_clicks || 0)) {
-                // Button close or button test was clicked or data was uploaded
-                return new Object({'display': 'none'});
-            } else {
-                return dash_clientside.no_update;
-            }
-        }
-
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='close_start_app_overlay'
+        ),
         Output('start-app-overlay', 'style'),
         Input('load-data-button', 'n_clicks'),
         Input('upload-new-csv', 'n_clicks'),
@@ -551,29 +339,10 @@ def register_ui_elements_callbacks(app):
         CSS Style object for about-overlay.
     """
     app.clientside_callback(
-        """
-        function(about_btn, about_close_btn) {
-            const trigger = dash_clientside.callback_context.triggered_id;
-
-            if (trigger == 'about-btn') {
-                // Open about overlay
-                return new Object({
-                    'position': 'fixed',
-                    'inset': 0,
-                    'backgroundColor': 'rgba(0,0,0,0.6)',
-                    'zIndex': 10000,
-                    'display': 'flex',
-                    'justifyContent': 'center',
-                    'alignItems': 'center',
-                    'padding': '24px'
-                });
-            } else {
-                // Close about overlay
-                return new Object({"display": "none"});
-            }
-        }
-
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='handle_about_overlay'
+        ),
         Output('about-overlay', 'style'),
         Input("about-btn", "n_clicks"),
         Input("about-close-btn", "n_clicks"),
@@ -596,12 +365,10 @@ def register_ui_elements_callbacks(app):
         Dash Upload component rendered inside the upload container.
     """
     app.clientside_callback(
-        """
-        function(upload_signal) {
-            // Generate the dash upload component
-            return {'props': {'children': [{'props': {'children': {'props': {'children': 'Choose CSV', 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, 'id': 'upload-data', 'multiple': false}, 'type': 'Upload', 'namespace': 'dash_core_components'}, {'props': {'children': 'Load...', 'id': 'load-data-button', 'n_clicks': 0, 'disabled': true, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, {'props': {'children': 'Test DiVE', 'id': 'test-dive-button', 'n_clicks': 0, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}], 'style': {'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}}, 'type': 'Div', 'namespace': 'dash_html_components'};
-        }
-        """,
+        ClientsideFunction(
+            namespace='dive_ui',
+            function_name='render_upload'
+        ),
         Output("upload-container", "children"),
         Input("upload-signal", "data"),
     )
