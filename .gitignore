@@ -41,3 +41,4 @@ assets/*
 !assets/style.css
 !assets/dive-pic.png
 !assets/dive-ui.js
+!assets/dive-view.js
