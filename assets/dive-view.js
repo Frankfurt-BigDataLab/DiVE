@@ -314,7 +314,10 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
             }
 
             // Return the hidden coins and hidden dies as object
-            return {'coins' : Array.from(hidden_store_coins), 'dies' : Array.from(hidden_store_dies)};
+            return {
+                'coins' : Array.from(hidden_store_coins), 
+                'dies' : Array.from(hidden_store_dies)
+            };
             
         },
 
@@ -595,9 +598,10 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
             for (const coin of coin_graph_nodes) {
                 if (hidden_store_coins.has(coin['id'])) {
                     // Coin is hidden
-                    stylesheetCoins.push(
-                        {'selector': 'node[id="' + coin['id'] + '"]', 'style': {'display': 'none'}}
-                    );
+                    stylesheetCoins.push({
+                        'selector': 'node[id="' + coin['id'] + '"]', 
+                        'style': {'display': 'none'}
+                    });
                 } else {
                     // Coin is visible
                     var key = coin[front_key] + "|" + coin[back_key];
@@ -613,14 +617,15 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
             for (const die of die_graph_nodes) {
                 if (hidden_store_dies_ids.has(die['id'])) {
                     // Die is hidden
-                    stylesheetDies.push(
-                        {'selector': 'node[id="' + die['id'] + '"]', 'style': {'display': 'none'}}
-                    );
+                    stylesheetDies.push({
+                        'selector': 'node[id="' + die['id'] + '"]', 
+                        'style': {'display': 'none'}
+                    });
                     // Hide all coins in the coin graph that are associated with the die
-                    stylesheetCoins.push(
-                        {'selector': 'node[' + die['typ'] + '="' + die['id'] + '"]', 'style': {'display': 'none'}}
-                    );
-                    
+                    stylesheetCoins.push({
+                        'selector': 'node[' + die['typ'] + '="' + die['id'] + '"]', 
+                        'style': {'display': 'none'}
+                    });
                 } 
             }
 
@@ -632,7 +637,7 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
                     'style': {
                         'width': 'mapData(weight, 0, ' + max_edge_weight + ', 1, 20)'
                     }
-                })
+                });
             }
             
             // Prepare a new element list for the Cytoscape die graph
@@ -768,7 +773,21 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
             stats_list.push({'props': {'children': 'Visible dies: ' + String(visible_dies)}, 'type': 'Li', 'namespace': 'dash_html_components'});
 
             // Embedd the result array in a Div
-            return {'props': {'children': [{'props': {'children': stats_list, 'style': {'margin': 0, 'paddingLeft': '18px'}}, 'type': 'Ul', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'};
+            return {
+                'props': {
+                    'children': [{
+                        'props': {
+                            'children': stats_list, 
+                            'style': {'margin': 0, 'paddingLeft': '18px'}
+                        }, 
+                        'type': 'Ul', 
+                        'namespace': 'dash_html_components'
+                    }]
+                }, 
+                'type': 'Div', 
+                'namespace': 'dash_html_components'
+            };
+            
         },
 
 

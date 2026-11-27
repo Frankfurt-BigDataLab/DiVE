@@ -223,7 +223,33 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
 
                 if (url_front && url_back) {
                     // Generate structure with both images for the frontend
-                    const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url_front, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}, {'props': {'key': String(crypto.randomUUID()), 'src': url_back, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
+                    const children = [{
+                        'props': {
+                            'children': [
+                                {
+                                    'props': {
+                                        'key': String(crypto.randomUUID()), 
+                                        'src': url_front, 
+                                        'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}
+                                    }, 
+                                    'type': 'Img', 
+                                    'namespace': 'dash_html_components'
+                                }, 
+                                {
+                                    'props': {
+                                        'key': String(crypto.randomUUID()), 
+                                        'src': url_back, 
+                                        'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}
+                                    }, 
+                                    'type': 'Img', 
+                                    'namespace': 'dash_html_components'
+                                }
+                            ]
+                        }, 
+                        'type': 'Div', 
+                        'namespace': 'dash_html_components'
+                    }];
+
                     base_style['display'] = 'flex';
                     return [base_style, children]
                 } else if (url_front) {
@@ -244,7 +270,19 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
             }
 
             // Generate structure with one image for the frontend
-            const children = [{'props': {'children': [{'props': {'key': String(crypto.randomUUID()), 'src': url, 'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 'type': 'Img', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'}];
+            const children = [{
+                'props': {
+                    'children': [{
+                            'props': {
+                                'key': String(crypto.randomUUID()), 
+                                'src': url, 
+                                'style': {'maxWidth': '45vw', 'maxHeight': '90vh', 'objectFit': 'contain'}}, 
+                            'type': 'Img', 
+                            'namespace': 'dash_html_components'}]}, 
+                'type': 'Div', 
+                'namespace': 'dash_html_components'
+            }];
+
             base_style['display'] = 'flex';
             return [base_style, children];
 
@@ -301,12 +339,40 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
                     // If attribute value is an array, use the stringified version instead
                     const value = Array.isArray(data[key]) ? data[key].toString() : data[key];
                     // Add the html struct with the key/value pair to the items array
-                    items.push({'props': {'children': [{'props': {'children': key + ': '}, 'type': 'Strong', 'namespace': 'dash_html_components'}, value]}, 'type': 'Li', 'namespace': 'dash_html_components'});
+                    items.push({
+                        'props': {
+                            'children': [{
+                                'props': {'children': key + ': '}, 
+                                'type': 'Strong', 
+                                'namespace': 'dash_html_components'
+                            }, 
+                                value
+                            ]}, 
+                        'type': 'Li', 
+                        'namespace': 'dash_html_components'
+                    });
                 }
             }
             
             // Return the label and the items array in its own div
-            return {'props': {'children': [{'props': {'children': label}, 'type': 'H4', 'namespace': 'dash_html_components'}, {'props': {'children': items, 'style': {'margin': 0, 'paddingLeft': '18px'}}, 'type': 'Ul', 'namespace': 'dash_html_components'}]}, 'type': 'Div', 'namespace': 'dash_html_components'};
+            return {
+                'props': {
+                    'children': [{
+                        'props': {'children': label}, 
+                        'type': 'H4', 
+                        'namespace': 'dash_html_components'
+                    }, 
+                    {
+                        'props': {
+                            'children': items, 
+                            'style': {'margin': 0, 'paddingLeft': '18px'}}, 
+                            'type': 'Ul', 
+                            'namespace': 'dash_html_components'}
+                    ]}, 
+                    'type': 'Div', 
+                    'namespace': 'dash_html_components'
+            };
+
         },
 
     
@@ -510,7 +576,54 @@ window.dash_clientside = Object.assign({}, window.dash_clientside, {
         */
         render_upload: function(upload_signal) {
             // Generate the dash upload component
-            return {'props': {'children': [{'props': {'children': {'props': {'children': 'Choose CSV', 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, 'id': 'upload-data', 'multiple': false}, 'type': 'Upload', 'namespace': 'dash_core_components'}, {'props': {'children': 'Load...', 'id': 'load-data-button', 'n_clicks': 0, 'disabled': true, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}, {'props': {'children': 'Test DiVE', 'id': 'test-dive-button', 'n_clicks': 0, 'style': {'margin': '10px'}}, 'type': 'Button', 'namespace': 'dash_html_components'}], 'style': {'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}}, 'type': 'Div', 'namespace': 'dash_html_components'};
+            return {
+                'props': {
+                    'children': [{
+                        'props': {
+                            'children': {
+                                'props': {
+                                    'children': 'Choose CSV', 
+                                    'style': {'margin': '10px'}
+                                }, 
+                                'type': 'Button', 
+                                'namespace': 'dash_html_components'
+                            }, 
+                            'id': 'upload-data', 
+                            'multiple': false
+                        }, 
+                        'type': 'Upload', 
+                        'namespace': 'dash_core_components'
+                    }, 
+                    {
+                        'props': {
+                            'children': 'Load...', 
+                            'id': 'load-data-button', 
+                            'n_clicks': 0, 
+                            'disabled': true, 
+                            'style': {'margin': '10px'}
+                        }, 
+                        'type': 'Button', 
+                        'namespace': 'dash_html_components'
+                    }, 
+                    {
+                        'props': {
+                            'children': 'Test DiVE', 
+                            'id': 'test-dive-button', 
+                            'n_clicks': 0, 
+                            'style': {'margin': '10px'}
+                        }, 
+                        'type': 'Button', 
+                        'namespace': 'dash_html_components'
+                    }], 
+                    'style': {
+                        'display': 'flex', 
+                        'justifyContent': 'center', 
+                        'alignItems': 'center'
+                    }
+                }, 
+                'type': 'Div', 
+                'namespace': 'dash_html_components'
+            };
         }
 
 
