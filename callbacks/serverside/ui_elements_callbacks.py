@@ -5,7 +5,7 @@ This module handles all callbacks that are relevant the UI elements, except the 
 from dash import Input, Output, State, ClientsideFunction
 
 
-def register_ui_elements_callbacks(app):
+def register(app):
     """
     Register all dash callbacks relevant to ui elements, except cytoscape instances.
 

@@ -10,7 +10,7 @@ from csv_handler import load_graph_from_csv, normalize_key
 from graph_handler import add_edges, create_dies_graph, nx_to_elements, enrich_images
 
 
-def register_create_view_callbacks(app):
+def register(app):
     """
     This function registers all relevant callbacks to creating the first visualizations.
     """

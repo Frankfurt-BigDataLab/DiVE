@@ -7,7 +7,7 @@ from dash import Input, Output, State, ALL, ClientsideFunction
 
 
 
-def register_update_view_callbacks(app):
+def register(app):
     """
     Register all dash callbacks relevant to updating the cytoscape instances to the app.
 

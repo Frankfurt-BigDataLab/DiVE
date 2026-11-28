@@ -6,11 +6,29 @@ import dash
 from dash import dcc, html
 import dash_cytoscape as cyto
 
-from image_utils import register_merge_route
-from proxy import register_image_proxy
-from create_view_callbacks import register_create_view_callbacks
-from update_view_callbacks import register_update_view_callbacks
-from ui_elements_callbacks import register_ui_elements_callbacks
+from jsmin import jsmin
+
+from helper.image_utils import register_merge_route
+from helper.proxy import register_image_proxy
+
+import callbacks.serverside.create_view_callbacks as create_view_callbacks
+import callbacks.serverside.update_view_callbacks as update_view_callbacks
+import callbacks.serverside.ui_elements_callbacks as ui_elements_callbacks
+
+
+# Minimize JavaScript sources
+# dive-ui.js
+with open("callbacks/clientside/dive-ui.js") as jsSource:
+    minified = jsmin(jsSource.read())
+    with open("assets/dive-ui.min.js", "w", encoding="utf-8") as jsMin:
+        jsMin.write(minified)
+
+# dive-view.js
+with open("callbacks/clientside/dive-view.js") as jsSource:
+    minified = jsmin(jsSource.read())
+    with open("assets/dive-view.min.js", "w", encoding="utf-8") as jsMin:
+        jsMin.write(minified)
+
 
 
 cyto.load_extra_layouts()
@@ -394,9 +412,9 @@ app.layout = html.Div([
 
 ], className="app-shell")
 
-register_create_view_callbacks(app)
-register_update_view_callbacks(app)
-register_ui_elements_callbacks(app)
+create_view_callbacks.register(app)
+update_view_callbacks.register(app)
+ui_elements_callbacks.register(app)
 
 
 
