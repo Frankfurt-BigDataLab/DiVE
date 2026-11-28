@@ -8,7 +8,7 @@ import io
 import unicodedata
 import re
 
-from proxy import proxify
+from helper.proxy import proxify
 
 
 def normalize_key(key):

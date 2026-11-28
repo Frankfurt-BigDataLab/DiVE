@@ -23,7 +23,7 @@ Use 3.13.5 Python
 
 Bash: `source venv/Scripts/activate`
 
-Windows: `.\venv\Scripts\activate`
+Windows: `.\venv\bin\activate`
 
 ### Install dependencies
 

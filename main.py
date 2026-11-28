@@ -6,11 +6,29 @@ import dash
 from dash import dcc, html
 import dash_cytoscape as cyto
 
-from image_utils import register_merge_route
-from proxy import register_image_proxy
-from create_view_callbacks import register_create_view_callbacks
-from update_view_callbacks import register_update_view_callbacks
-from ui_elements_callbacks import register_ui_elements_callbacks
+from jsmin import jsmin
+
+from helper.image_utils import register_merge_route
+from helper.proxy import register_image_proxy
+
+import callbacks.serverside.create_view_callbacks as create_view_callbacks
+import callbacks.serverside.update_view_callbacks as update_view_callbacks
+import callbacks.serverside.ui_elements_callbacks as ui_elements_callbacks
+
+
+# Minimize JavaScript sources
+# dive-ui.js
+with open("callbacks/clientside/dive-ui.js") as jsSource:
+    minified = jsmin(jsSource.read())
+    with open("assets/dive-ui.min.js", "w", encoding="utf-8") as jsMin:
+        jsMin.write(minified)
+
+# dive-view.js
+with open("callbacks/clientside/dive-view.js") as jsSource:
+    minified = jsmin(jsSource.read())
+    with open("assets/dive-view.min.js", "w", encoding="utf-8") as jsMin:
+        jsMin.write(minified)
+
 
 
 cyto.load_extra_layouts()
@@ -28,14 +46,15 @@ app.layout = html.Div([
     dcc.Store(id='graph-store-coins'),
     dcc.Store(id='graph-store-dies'),
     dcc.Store(id='filter-values-store', data={}),
+    dcc.Store(id='filtered-store', data=[]),
     dcc.Store(id='custom-colors-store', data=[]),
-    dcc.Store(id='layout-choices', data={'coins': 'dagre', 'dies': 'dagre'}),
+    dcc.Store(id='color-rules-store', data=[]),
+    dcc.Store(id='layout-choices', data={'coins': 'dagre', 'dies': 'breadthfirst'}),
     dcc.Store(id='pending-csv', data=None),
     dcc.Store(id='csv-approved', data=None),
     dcc.Store(id="hidden-store", data={"coins": [], "dies": []}), # stores list of coin ids(str), list of dies(obj with id and typ)
     dcc.Store(id="upload-signal", data=0),
-    dcc.Upload(id="upload-data", style={"display": "none"}),
-
+    dcc.Store(id="color-options", data=[]),
     
     # starting overlay
     html.Div(
@@ -63,11 +82,11 @@ app.layout = html.Div([
                             [
                                 "DiVE accepts a labeled list of coins as a .csv file.",
                                 html.Br(),
-                                "Each row represents one coin with die assignments and optional image URLs",
+                                "Each row represents one coin with die assignments and optional image URLs.",
                                 html.Br(),
-                                "Rename or enter the relevant column names below.",
+                                "Select the .csv file first, then assign the column names below and click 'Load'.",
                                 html.Br(),
-                                "Then select the .csv file.",
+                                "Loading larger files (> 100 coins) may take some time.",
                             ]
                         ),
 
@@ -75,41 +94,33 @@ app.layout = html.Div([
                         html.Div([
                             html.Div([
                                 html.Label("front die column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='front-column',
-                                    type='text',
                                     placeholder='Rename related column name to "front die" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
                             html.Div([
                                 html.Label("back die column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='back-column',
-                                    type='text',
                                     placeholder='Rename related column name to "back die" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
                             html.Div([
                                 html.Label("front image column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='front-url-column',
-                                    type='text',
                                     placeholder='Rename related column name to "front img" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
                             html.Div([
                                 html.Label("back image column:"),
-                                dcc.Input(
+                                dcc.Dropdown(
                                     id='back-url-column',
-                                    type='text',
                                     placeholder='Rename related column name to "back img" or enter it here.',
-                                    debounce=True,
                                     style={'width': '100%'}
                                 ),
                             ], style={'marginBottom': '10px'}),
@@ -127,6 +138,7 @@ app.layout = html.Div([
                                 children=html.Button("Choose CSV", style={'margin': '10px'}),
                                 multiple=False,
                             ),
+                            html.Button("Load...", id="load-data-button", n_clicks=0, disabled= True, style={'margin': '10px'}),
                             html.Button("Test DiVE", id="test-dive-button", n_clicks=0, style={'margin': '10px'}),
                         ],
                         style={'display': 'flex', 'justifyContent': 'center', 'alignItems': 'center'}
@@ -228,13 +240,8 @@ app.layout = html.Div([
             dcc.Dropdown(
                 id='layout-selector',
                 options=[
-                    {'label': 'cose', 'value': 'cose'},
-                    {'label': 'cose-bilkent', 'value': 'cose-bilkent'},
                     {'label': 'dagre', 'value': 'dagre'},
                     {'label': 'klay', 'value': 'klay'},
-                    {'label': 'grid', 'value': 'grid'},
-                    {'label': 'circle', 'value': 'circle'},
-                    {'label': 'concentric', 'value': 'concentric'},
                 ],
                 value='dagre',
                 clearable=False,
@@ -403,24 +410,13 @@ app.layout = html.Div([
         ], className="cyto-views")
     ], style={'display': 'flex', 'flexDirection': 'row', 'height': '87vh'}),
 
-    # pop up for csv > 100lines
-    dcc.ConfirmDialog(
-        id='csv-size-warning',
-        message=(
-            "Your coin list exceeds the recommended length of 100 coins.\n"
-            "This may reduce performance.\n\n"
-            "Press OK to continue with the full list.\n"
-            "Press Cancel to test with a reduced set of 100."
-        ),
-        displayed=False
-    ),
 ], className="app-shell")
 
-register_create_view_callbacks(app)
-register_update_view_callbacks(app)
-register_ui_elements_callbacks(app)
+create_view_callbacks.register(app)
+update_view_callbacks.register(app)
+ui_elements_callbacks.register(app)
 
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=False)
