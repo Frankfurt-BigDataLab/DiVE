@@ -102,7 +102,7 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
     
     Returns
     -------
-    nx.MultiGraph
+    nx.Graph
         NetworkX graph contains die-graph structure.
         Every node is a die, with attributes typ, coin_ids and bg_die (used as background picture).
         Two dies have an edge, if a node in coin-graph had both dies as attribute.
@@ -110,7 +110,7 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
         maximum edge weight in die graph.
     """
 
-    die_graph = nx.MultiGraph()
+    die_graph = nx.Graph()
     skip_coins = set(hidden_coins or [])
     skip_dies = set(hidden_dies)
     max_edge_weight = 0
