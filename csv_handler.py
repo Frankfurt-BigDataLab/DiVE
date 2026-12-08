@@ -85,12 +85,12 @@ def load_graph_from_csv(csv_path_or_buffer, node_id_col=None):
 
     Returns
     -------
-    networkX.Graph
+    networkX.MultiGraph
         Graph containing all converter rows to nodes. This graph does not have edges yet. 
         Also graph attributes have the mapping from raw to safe keys and vice versa.
     """
 
-    G = nx.Graph()
+    G = nx.MultiGraph()
 
     # Open file or buffer
     if isinstance(csv_path_or_buffer, str):

@@ -38,7 +38,7 @@ def add_edges(G, front_key, back_key):
 
     Parameters
     ----------
-    G : nx.Graph
+    G : nx.MultiGraph
         NetworkX graph contains coin-graph structure.
     front_key : str
         String referencing the front-die attribute of a coin (node).
@@ -84,7 +84,7 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
 
     Parameters
     ----------
-    coin_graph : nx.Graph
+    coin_graph : nx.MultiGraph
         NetworkX graph contains coin-graph structure.
     front_col : str
         String referencing the front-die attribute of a coin (node).
@@ -102,7 +102,7 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
     
     Returns
     -------
-    nx.Graph
+    nx.MultiGraph
         NetworkX graph contains die-graph structure.
         Every node is a die, with attributes typ, coin_ids and bg_die (used as background picture).
         Two dies have an edge, if a node in coin-graph had both dies as attribute.
@@ -110,7 +110,7 @@ def create_dies_graph(coin_graph, front_col, back_col, hidden_coins=None, hidden
         maximum edge weight in die graph.
     """
 
-    die_graph = nx.Graph()
+    die_graph = nx.MultiGraph()
     skip_coins = set(hidden_coins or [])
     skip_dies = set(hidden_dies)
     max_edge_weight = 0
@@ -169,7 +169,7 @@ def nx_to_elements(G, edge_mode):
 
     Parameters
     ----------
-    G : nx.Graph
+    G : nx.MultiGraph
         NetworkX graph representing either coin-graph or die-graph
         
     Returns
@@ -210,11 +210,11 @@ def cyto_elements_to_nx(elements, exclude_hidden):
         
     Returns
     -------
-    nx.Graph
+    nx.MultiGraph
         NetworkX graph representing either coin-graph or die-graph
     """
 
-    graph = nx.Graph()
+    graph = nx.MultiGraph()
     # collect hidden nodes
     hidden_nodes = set()
     if exclude_hidden:
@@ -254,7 +254,7 @@ def enrich_images(G, base_elements, front_url_key, back_url_key):
 
     Parameters
     ----------
-    G : nx.Graph
+    G : nx.MultiGraph
         NetworkX Graph containing coin-graph structure.
     base_elements: list of dict
         List of dictionaries suitable for elements property of a dash cytoscape component, without background image attributes.
